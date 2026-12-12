@@ -537,27 +537,72 @@ export function generateMenu(target, prefs = {}, seed = 0, opts = {}) {
       const fl = ST.flavors !== false && tpl.prep !== 'fuera' && (tpl.p.pool || MEAT.includes(pf)) ? FLAVORS.filter(([, dairy]) => !(dairy && noDairy))[(d + si + seed) % FLAVORS.filter(([, dairy]) => !(dairy && noDairy)).length] : null;
       return { flavor: fl ? fl[0] : '', slot, time: (TIMES[slots.length] || [])[si] || '', id: tpl.id, name: (n => n.charAt(0).toUpperCase() + n.slice(1))(tpl.name.replace('{P}', FOODS[pf].s).replace(pf === 'atun' ? / desmechado/ : /^$/, '')), prep: tpl.prep, mins: tpl.mins, steps: vegSteps((RECIPES[tpl.id] || genericSteps(tpl, pf)).filter(x => !(pf === 'atun' && /^Desmen/.test(x))).map(x => (pf === 'atun' ? x.replace(/ desmechado/g, '') : x)).map(x => x.replace(/\{COOK\}/g, cookFor(pf)).replace(/\{P\}/g, FOODS[pf].s)).concat(fl ? [`Toque del día (gratis, ~10 kcal): ${fl[0]}.`] : [])), items: items.map(it => ({ id: it.id, g: it.g, text: label(it) })), k: Math.round(tot.k), p: Math.round(tot.p), c: Math.round(tot.c), f: Math.round(tot.f) };
     }).filter(Boolean);
-    days.push(fitDay(dayMeals, T0.kcal));
+    days.push(fitDay(dayMeals, T0));
   }
   const notes = [];
   if (prefs.dietStyle && DIET_STYLES[prefs.dietStyle]) notes.push(`Estilo ${DIET_STYLES[prefs.dietStyle].n}: ${DIET_STYLES[prefs.dietStyle].d}`);
   if (excluded.length) notes.push(`Por presupuesto dejé fuera: ${[...new Set(excluded.map(id => FOODS[id].s))].join(', ')}.`);
   if (added.length) notes.push(`Añadí opciones económicas para dar variedad: ${added.map(id => FOODS[id].s).join(', ')}.`);
+  // v35: avisos honestos cuando las restricciones no dejan cuadrar la meta (en vez de inflar porciones sin límite).
+  const acc = menuAccuracy({ days }, T0), avg = k => days.reduce((a, d) => a + dayTotals(d)[k], 0) / Math.max(1, days.length);
+  if (acc && T0.p - avg('p') > 0.1 * T0.p) {
+    const tips = [!noDairy && 'yogur griego o requesón en un snack', !whey && !noDairy && 'un batido de whey', 'más proteínas en «Tus alimentos»'].filter(Boolean);
+    notes.push(`⚠️ Con las proteínas que elegiste quedas ~${Math.round(T0.p - avg('p'))} g/día por debajo de tu meta de ${T0.p} g (las porciones ya están en su tope). Suma ${tips.join(', o ')}.`);
+  }
+  if (acc && T0.kcal - avg('k') > 0.05 * T0.kcal) notes.push(`⚠️ Con ${meals} comidas las porciones llegan a su tope y quedas ~${Math.round(T0.kcal - avg('k'))} kcal/día por debajo: sube a ${Math.min(6, meals + 1)} comidas o añade un batido.`);
   return { days, notes, prep: prepPlan(days) };
 }
-/** Ajuste diario: si las kcal del día se desvían >3 % de la meta, reparte la diferencia en el carbohidrato principal de cada comida (máx. ±35 % por comida). */
-function fitDay(ms, kcal) {
-  for (let it = 0; it < 4; it++) {
-    const diff = kcal - ms.reduce((a, m) => a + m.k, 0); if (!ms.length || Math.abs(diff) <= 0.03 * kcal) break;
-    ms.forEach(m => {
-      const ci = m.items.find(i => FOODS[i.id].kind === 'carb' && !FOODS[i.id].unit); if (!ci) return;
-      const dg = Math.max(-0.35 * ci.g, Math.min(0.35 * ci.g, (diff / ms.length) / (FOODS[ci.id].k / 100)));
-      ci.g = Math.max(10, Math.round((ci.g + dg) / 5) * 5); ci.text = label(ci);
-      const t = m.items.reduce((a, i) => { const x = m100(FOODS[i.id], i.g); return { k: a.k + x.k, p: a.p + x.p, c: a.c + x.c, f: a.f + x.f }; }, { k: 0, p: 0, c: 0, f: 0 });
-      m.k = Math.round(t.k); m.p = Math.round(t.p); m.c = Math.round(t.c); m.f = Math.round(t.f);
-    });
+/** Totales de un día y recálculo de una comida tras cambiar gramos. */
+export const dayTotals = ms => ms.reduce((a, m) => ({ k: a.k + m.k, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }), { k: 0, p: 0, c: 0, f: 0 });
+const retot = m => { const t = m.items.reduce((a, i) => { const x = m100(FOODS[i.id], i.g); return { k: a.k + x.k, p: a.p + x.p, c: a.c + x.c, f: a.f + x.f }; }, { k: 0, p: 0, c: 0, f: 0 });
+  m.k = Math.round(t.k); m.p = Math.round(t.p); m.c = Math.round(t.c); m.f = Math.round(t.f); };
+const setG = (it, g) => { const f = FOODS[it.id]; it.g = f.unit ? Math.max(f.unit, Math.round(g / f.unit) * f.unit) : Math.max(5, Math.round(g / 5) * 5); it.text = label(it); };
+const PCAP = { prot: 320, supp: 60, dairy: 400 };
+/** Tope realista por comida del carbohidrato principal: ~750 kcal de ese alimento (≈575 g de arroz cocido, 700 g de papa) con topes propios
+ *  para avena (seca), pan, arepa y banano. Antes el ajuste podía llegar a ~900 g de arroz en un plato. */
+const CCAP = { avena: 150, pan: 200, arepa: 300, banano: 360 };
+const ccap = id => CCAP[id] ?? Math.min(700, Math.round(750 / (FOODS[id].k / 100) / 5) * 5);
+/** Ajuste diario (v35), como un planificador tipo Eat This Much: cuadra el día con la meta en tres pasos repetidos hasta que encaja.
+ *  1) Proteína (±5 %): mueve la porción de la proteína principal de cada comida, en proporción a lo que ya aporta (máx. ±40 % por paso).
+ *  2) Grasa (±10 %): sube o baja la grasa añadida (aceite, maní, aguacate) sin pasar de su tope; si sobra mucho, la quita.
+ *  3) Calorías (±3 %): reparte la diferencia en el carbohidrato principal de cada comida (máx. ±35 % por paso). */
+function fitDay(ms, T) {
+  if (!ms.length) return ms;
+  const grams = () => ms.map(m => m.items.map(i => i.g).join(',')).join('|');
+  for (let it = 0; it < 12; it++) {
+    const before = grams();
+    const dp = T.p ? T.p - dayTotals(ms).p : 0;
+    if (Math.abs(dp) > 0.05 * T.p) {
+      const src = ms.map(m => [m, m.items.find(i => PCAP[FOODS[i.id].kind] && FOODS[i.id].p >= 8)]).filter(([, i]) => i);
+      const pw = src.reduce((a, [, i]) => a + m100(FOODS[i.id], i.g).p, 0) || 1;
+      src.forEach(([m, i]) => { const F = FOODS[i.id], share = dp * m100(F, i.g).p / pw, dg = Math.max(-0.4 * i.g, Math.min(0.4 * i.g, share / (F.p / 100)));
+        setG(i, Math.min(PCAP[F.kind], i.g + dg)); retot(m); });
+    }
+    const df = T.f ? T.f - dayTotals(ms).f : 0;
+    if (Math.abs(df) > 0.1 * T.f) {
+      const src = ms.map(m => [m, m.items.find(i => FOODS[i.id].kind === 'fat')]).filter(([, i]) => i);
+      src.forEach(([m, i]) => { const F = FOODS[i.id], g = Math.max(0, Math.min(F.cap || 15, i.g + (df / src.length) / (F.f / 100)));
+        if (g < 5) m.items = m.items.filter(x => x !== i); else setG(i, g); retot(m); });
+    }
+    const dk = T.kcal - dayTotals(ms).k;
+    if (Math.abs(dk) > 0.03 * T.kcal) {
+      // solo las comidas con margen absorben la diferencia (si una ya llegó a su tope, el resto se reparte entre las demás)
+      const room = ms.map(m => [m, m.items.find(i => FOODS[i.id].kind === 'carb' && !FOODS[i.id].unit)]).filter(([, ci]) => ci && (dk > 0 ? ci.g < ccap(ci.id) : ci.g > 10));
+      room.forEach(([m, ci]) => {
+        const dg = Math.max(-0.35 * ci.g, Math.min(0.35 * ci.g, (dk / room.length) / (FOODS[ci.id].k / 100)));
+        ci.g = Math.min(ccap(ci.id), Math.max(10, Math.round((ci.g + dg) / 5) * 5)); ci.text = label(ci); retot(m);
+      });
+    }
+    if (grams() === before) break; // ya cuadra o nada más se puede mover (topes): el menú avisa en sus notas
   }
   return ms;
+}
+/** Precisión de un menú frente a su meta: desviación media de kcal y proteína y días fuera de tolerancia. */
+export function menuAccuracy(menu, T) {
+  const ds = menu.days.filter(d => d.length).map(dayTotals); if (!ds.length) return null;
+  const rel = (a, b) => (b ? Math.abs(a - b) / b : 0), n = ds.length;
+  return { kcal: ds.reduce((a, d) => a + rel(d.k, T.kcal), 0) / n, p: ds.reduce((a, d) => a + rel(d.p, T.p), 0) / n,
+    offK: ds.filter(d => rel(d.k, T.kcal) > 0.05).length, offP: ds.filter(d => rel(d.p, T.p) > 0.1).length, days: n };
 }
 /** Plan de cocina de domingo: recetas "de nevera" distintas de la semana. */
 function prepPlan(days) {

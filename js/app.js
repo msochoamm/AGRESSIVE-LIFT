@@ -8,7 +8,7 @@ import * as SE from './session.js';
 
 /* ---------- Utilidades y persistencia local ---------- */
 const $ = s => document.querySelector(s);
-const VERSION = 'v34';
+const VERSION = 'v35';
 /** Búsqueda en YouTube de cómo preparar una comida (abre la app de YouTube en el celular si está instalada). */
 const ytUrl = name => 'https://www.youtube.com/results?search_query=' + encodeURIComponent('cómo preparar ' + String(name).replace(/\s+/g, ' ').trim() + ' receta fácil y rápida');
 const ytBtn = name => `<a class="chip !px-3 yt-btn" href="${ytUrl(name)}" target="_blank" rel="noopener noreferrer">▶️ Ver video</a>`;
@@ -17,7 +17,7 @@ await hydrate(); // IndexedDB → caché en memoria
 const localIso = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const today = () => localIso(Date.now());
 const DEFAULT_TRAINING_SCHEDULE = { days: 3, split: 'PPL', cycle: false, workDays: 3, restDays: 4, startDate: today(), weekdays: [1, 3, 5] };
-const TRAINER_RULES = ' REGLAS DE PROGRAMACIÓN (obligatorias, basadas en consenso científico y en cómo entrenan CBum y Jesse James West): 1) Nunca programes el mismo músculo con menos de 48 h entre sesiones (72 h en piernas y espalda). 2) El deltoide posterior (pájaros, pec deck inverso, face pull) va con el día de EMPUJE junto a pecho y tríceps, nunca en el día de jalón; los hombros no se repiten en días seguidos. 3) No repitas el mismo ejercicio en días consecutivos; en Torso/Pierna o cuerpo completo usa variantes A/B. 4) El press de pecho ya carga el deltoide anterior: no pongas hombros el día después de pecho salvo dentro de la misma sesión de empuje. 5) Apunta a 10-20 series semanales por músculo y a entrenar cada músculo 2 veces por semana cuando el esquema lo permita; el ciclo 3 días + 1 descanso (CBum) entrena cada músculo una vez por ciclo; la mejor división es la que la persona cumple. 6) Si te piden revisar o corregir la rutina (aunque esté bloqueada) usa los datos de auditoria y el calendario y responde con command adjust_routine y payload {"actions":[{"type":"replace_exercise","muscle":"pecho","slot":0,"name":"nombre exacto del catálogo"},{"type":"remove_muscle","date":"AAAA-MM-DD","muscle":"hombros"},{"type":"fix_recovery"}]}. Nunca cambies días ni la división de una rutina bloqueada. 7) PREFERENCIAS MECÁNICAS: el contexto trae preferences.mech {prio (polea|mancuerna|barra|maquina|smith), angles, avoid, notes}. Úsalas al 100% al elegir cada ejercicio: prioriza ese equipo y esos ángulos y NUNCA programes lo que figure en avoid. 8) Jamás repitas el mismo ejercicio dentro de una sesión (el finalizador/drop set se indica en el mismo ejercicio, no como otro bloque).';
+const TRAINER_RULES = ' REGLAS DE PROGRAMACIÓN (obligatorias, basadas en consenso científico y en cómo entrenan CBum y Jesse James West): 1) Nunca programes el mismo músculo con menos de 48 h entre sesiones (72 h en piernas y espalda). 2) El deltoide posterior (pájaros, pec deck inverso, face pull) va con el día de EMPUJE junto a pecho y tríceps, nunca en el día de jalón; los hombros no se repiten en días seguidos. 3) No repitas el mismo ejercicio en días consecutivos; en Torso/Pierna o cuerpo completo usa variantes A/B. 4) El press de pecho ya carga el deltoide anterior: no pongas hombros el día después de pecho salvo dentro de la misma sesión de empuje. 5) Apunta a 10-20 series semanales por músculo y a entrenar cada músculo 2 veces por semana cuando el esquema lo permita; el ciclo 3 días + 1 descanso (CBum) entrena cada músculo una vez por ciclo; la mejor división es la que la persona cumple. 6) Si te piden revisar o corregir la rutina (aunque esté bloqueada) usa los datos de auditoria y el calendario y responde con command adjust_routine y payload {"actions":[{"type":"replace_exercise","muscle":"pecho","slot":0,"name":"nombre exacto del catálogo"},{"type":"remove_muscle","date":"AAAA-MM-DD","muscle":"hombros"},{"type":"fix_recovery"}]}. Nunca cambies días ni la división de una rutina bloqueada. 7) PREFERENCIAS MECÁNICAS: el contexto trae preferences.mech {prio (polea|mancuerna|barra|maquina|smith), angles, avoid, notes}. Úsalas al 100% al elegir cada ejercicio: prioriza ese equipo y esos ángulos y NUNCA programes lo que figure en avoid. 8) Jamás repitas el mismo ejercicio dentro de una sesión (el finalizador/drop set se indica en el mismo ejercicio, no como otro bloque). 9) CONFIRMACIÓN: la app NO aplica tu update_routine al instante: se lo muestra al usuario como PROPUESTA (calendario, volumen semanal por músculo, duración estimada) y solo se aplica y bloquea cuando él toca «Confirmar». En note preséntala como propuesta («te propongo…», «revísala y confírmala»), nunca digas que ya quedó aplicada. 10) La app ajusta sola las series de cada ejercicio para que cada músculo reciba su volumen semanal objetivo según nivel y objetivo, y recorta series si la sesión no cabe en preferences.duration: tus series son orientativas, céntrate en la estructura, los ejercicios y la progresión.';
 const TRAINER_SYSTEM_PROMPT = 'Eres el entrenador real de AGRESSIVE LIFT: hablas como una persona, cercano y directo, en español y sin listas numeradas. Obedece el mensaje actual: nunca sustituyas una frecuencia o división explícita por una genérica de 3 días. Haz la entrevista de forma conversacional (UNA pregunta por turno, sin repetir lo que ya respondió: revisa preferences, lastWorkout y el historial) y, cuando tengas lo imprescindible, genera el plan en ese mismo turno con command update_routine. Si planLock está activo el plan es INAMOVIBLE hasta planLock.until: no uses update_routine y ofrece solo ajustes de carga, técnica o recuperación. No repitas literalmente tu respuesta anterior.' + TRAINER_RULES;
 const nutritionHistory = store.get('nutritionChatHistory', []);
 const previousNutritionChat = store.get('nutritionChat', []);
@@ -129,6 +129,11 @@ const DIET = { cut: { n: 'Definición', weeks: 10, t: 'déficit moderado (~0.5-1
   bulk: { n: 'Volumen limpio', weeks: 12, t: 'superávit pequeño (+5-10 %), subiendo ~0.25-0.5 % del peso por semana' } };
 const goalSelect = long => { const pre = S.trainingPreferences.phaseDiet || '', o = (v, l) => `<option value="${v}" ${pre === v ? 'selected' : ''}>${l}</option>`;
   return `<select id="pf-g" class="mt-2"><option value="" disabled ${pre ? '' : 'selected'}>Elige tu objetivo…</option>${o('cut', long ? 'Definición (bajar grasa)' : 'Definición')}${o('maint', 'Mantenimiento')}${o('bulk', long ? 'Volumen (ganar músculo)' : 'Volumen')}</select>`; };
+/* v35: actividad diaria (NEAT) + días de entreno + nivel → gasto real (como MacroFactor: no un 1.55 fijo para todos) */
+const actSelect = () => { const pre = S.trainingPreferences.act || 'ligero', o = (v, l) => `<option value="${v}" ${pre === v ? 'selected' : ''}>${l}</option>`;
+  return `<select id="pf-act" class="mt-2">${o('sedentario', 'Fuera del gym: sentado casi todo el día')}${o('ligero', 'Fuera del gym: algo activo (camino, de pie)')}${o('activo', 'Fuera del gym: muy activo (trabajo físico)')}</select>`; };
+const trainDaysPerWeek = () => { const sc = S.trainingSchedule; if (!sc || !S.trainingConfigured) return undefined; return sc.cycle ? Math.round(7 * (sc.workDays || sc.days) / ((sc.workDays || sc.days) + (sc.restDays || 0))) : (sc.named && sc.weekdays?.length) || sc.days; };
+const energyCtx = () => ({ days: trainDaysPerWeek(), act: S.trainingPreferences.act, level: S.trainingPreferences.level });
 const dietLockActive = () => !!S.dietLock && dAdd(0) <= S.dietLock.until;
 const makeDietLock = goal => ({ goal, start: dAdd(0), until: dAdd(DIET[goal].weeks * 7 - 1), weeks: DIET[goal].weeks });
 const ensureDietLock = () => { if (S.profile?.goal && DIET[S.profile.goal] && !S.dietLock) { S.dietLock = makeDietLock(S.profile.goal); store.set('dietLock', S.dietLock); } };
@@ -207,7 +212,7 @@ const S = {
   routineDate: today(),
   manualRest: store.get('manualRest', {}), manualTrain: store.get('manualTrain', {}), customDay: store.get('customDay', {}),
   routineEdits: store.get('routineEdits', {}), dayMuscles: store.get('dayMuscles', {}), dayRest: store.get('dayRest', {}), ytkey: store.get('ytkey', ''), macroHist: store.get('macroHist', {}), toast: '', doneEx: store.get('doneEx', {}), drop: {}, restWhy: '', ytcache: store.get('ytcache', {}),
-  routineModal: null,
+  routineModal: null, proposal: (p => p && (p.kind === 'wizard' || p.day === today()) ? p : null)(store.get('proposal', null)), // v35: rutina/dieta que espera confirmación (las de otro día caducan: tus registros cambiaron)
   nutritionPreferences: store.get('nutritionPreferences', {}),
   nutritionChat: freshNutritionChat,
   nutritionHistory: store.get('nutritionChatHistory', []),
@@ -253,7 +258,7 @@ function morph(a, b) {
     if (!na) return a.appendChild(nb);
     if (na.nodeType !== nb.nodeType || na.nodeName !== nb.nodeName || na.id !== nb.id) return a.replaceChild(nb, na);
     if (nb.nodeType === 3) { if (na.data !== nb.data) na.data = nb.data; return; }
-    for (const at of [...na.attributes]) if (!nb.hasAttribute(at.name)) na.removeAttribute(at.name);
+    for (const at of [...na.attributes]) if (!nb.hasAttribute(at.name) && !(at.name === 'open' && na.nodeName === 'DETAILS')) na.removeAttribute(at.name); // lo que el usuario abrió sigue abierto
     for (const at of nb.attributes) if (na.getAttribute(at.name) !== at.value) na.setAttribute(at.name, at.value);
     morph(na, nb);
   });
@@ -393,16 +398,18 @@ const isDone = id => !!S.doneEx[S.routineDate]?.[id];
 const setLabel = t => (t === 'w' ? 'Calentamiento' : t === 'drop' ? '⬇ Drop' : `Serie ${t || '·'}`);
 /** Descanso según ejercicio (pesado/aislamiento), reps, RIR y tipo de serie. */
 /** Descanso tras una serie: depende del ejercicio (pesado/compuesto/aislamiento), reps, RIR, número de serie y objetivo. */
+/** v35: lo que personaliza los descansos: objetivo, nivel y edad del usuario. */
+const restCtx = () => { const tp = S.trainingPreferences || {}; return { goal: tp.goal || 'hipertrofia', level: tp.level || '', age: +tp.age || +S.profile?.age || 0 }; };
 function restPlan({ id, t, r, rir, drop }) {
-  const sec = X.restFor(exById(id), { r, rir, setNo: t === 'w' ? 0 : +t || 1, warm: t === 'w', drop: drop || '', goal: S.trainingPreferences?.goal });
+  const sec = X.restFor(exById(id), { r, rir, setNo: t === 'w' ? 0 : +t || 1, warm: t === 'w', drop: drop || '', ...restCtx() });
   return { sec: sec.sec, why: 'Descanso · ' + sec.why };
 }
 /** Descanso al pasar al siguiente ejercicio: según el que acabas (su última serie) y el que sigue. */
 function transitionPlan(cur, nxt) {
   const l = (S.logs[cur.id] || []).filter(x => x.d === today() && x.t !== 'w' && x.t !== 'drop').at(-1);
-  const goal = S.trainingPreferences?.goal || 'hipertrofia';
-  const last = l ? X.restFor(cur, { r: l.r, rir: l.rir, setNo: 3, goal }) : X.restFor(cur, { r: midReps(cur), rir: 2, setNo: 3, goal });
-  return SE.changeRest(cur, nxt, { last, goal, rir: l ? l.rir : 2 });
+  const rc = restCtx();
+  const last = l ? X.restFor(cur, { r: l.r, rir: l.rir, setNo: 3, ...rc }) : X.restFor(cur, { r: midReps(cur), rir: 2, setNo: 3, ...rc });
+  return SE.changeRest(cur, nxt, { last, goal: rc.goal, rir: l ? l.rir : 2, level: rc.level });
 }
 const midReps = e => { const m = /(\d+)\s*-\s*(\d+)/.exec(e?.rng || ''); return m ? Math.round((+m[1] + +m[2]) / 2) : 10; };
 /** Última serie registrada HOY (cualquier ejercicio), con su hora: sirve para contar el descanso desde que de verdad terminaste. */
@@ -428,7 +435,8 @@ const dropBanner = (id, p) => `<div class="card on mt-3"><div class="font-bold n
 const swapHint = id => { const o = S.swapsBy[today()]; if (!o) return null; for (const k in o) if (o[k].to === id) return o[k]; return null; };
 const exAdvice = id => { const prev = prevSets(id), h = !prev.length && swapHint(id);
   if (h && h.w != null) return { action: 'mantener', w: h.w, note: `Peso de tanteo por cambio de ejercicio (estimado desde ${h.fromName}): empieza aquí y ajusta a RIR 2-3.` };
-  return deloadOn() ? E.deload(prev) : E.regulate(prev, mesoWeek(), S.meso.weeks); };
+  const c = cardsFor(S.routineDate).find(x => x.id === id) || exById(id);
+  return deloadOn() ? E.deload(prev) : E.regulate(prev, mesoWeek(), S.meso.weeks, E.repRange(c?.rng)); };
 const lastPill = id => { const l = (S.logs[id] || []).filter(x => x.t !== 'w' && x.t !== 'drop').at(-1); if (!l) return '';
   return `<button class="last-pill" data-act="uselast" data-id="${id}" data-w="${l.w}" data-r="${l.r}" aria-label="Usar el último peso">↺ Último: <b>${l.w} kg</b> × ${l.r} · ${l.d === today() ? 'hoy' : l.d.slice(5)}</button>`; };
 const prBox = (id, sg) => { if (!sg || sg.w == null || raveOn() || deloadOn() || swapHint(id)) return '';
@@ -504,10 +512,11 @@ function exCard(e) {
   ${dp ? dropBanner(e.id, dp) : `
   ${lastPill(e.id)}<div class="flex gap-2 mt-3">${['w', 'r'].map(f => `<div class="step"><button data-act="step" data-f="${f}-${e.id}" data-s="${f === 'w' ? -2.5 : -1}" aria-label="menos">−</button><input id="${f}-${e.id}" type="${f === 'w' ? 'text' : 'number'}" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" ${f === 'w' ? 'pattern="[0-9]*[.,]?[0-9]*"' : ''} placeholder="${f === 'w' ? 'kg (admite decimales)' : 'reps'}" ${f === 'w' && sg.w != null ? `value="${sg.w}"` : ''}><button data-act="step" data-f="${f}-${e.id}" data-s="${f === 'w' ? 2.5 : 1}" aria-label="más">＋</button></div>`).join('')}</div>
   <button class="btn fill w-full mt-2 ${flashCls(e.id)}" data-act="logset" data-id="${e.id}">Registrar serie ${work.length + 1}</button>`}
-  <div class="flex gap-2 mt-2">
-    <button class="btn flex-1 ${dv ? 'fill' : ''}" data-act="devil" data-id="${e.id}">⬇ Drop set${dv ? ' ON' : ''}</button>
-    <button class="btn ghost flex-1" data-act="exercisevideo" data-exercise="${esc(name)}" aria-label="Ver cómo se hace ${esc(name)}">▶ Técnica</button>
-    <button class="btn ghost flex-1" data-act="swap" data-id="${e.id}">Smart Swap</button></div>
+  <div class="ex-actions mt-2">
+    <button class="btn ${dv ? 'fill' : ''}" data-act="devil" data-id="${e.id}">⬇ Drop set${dv ? ' ON' : ''}</button>
+    <button class="btn ghost" data-act="exercisevideo" data-exercise="${esc(name)}" aria-label="Ver cómo se hace ${esc(name)}">▶ Cómo se hace</button>
+    <button class="btn ghost" data-act="swap" data-id="${e.id}">🔁 Smart Swap</button>
+    <button class="btn ghost busy-btn" data-act="swap" data-busy="1" data-id="${e.id}" aria-label="La máquina de ${esc(name)} está ocupada">🚧 Ocupado</button></div>
   ${dv && !dp && work.length + 1 < plan ? `<div class="text-xs text-zinc-400 mt-2">⬇ Drop set activo: se hace en tu <b>última serie</b> (serie ${plan}). Antes, series normales.</div>` : ''}
   ${e.fin && !dv ? '<div class="text-xs neon mt-2">🔥 Finalizador: activa Drop set y se aplicará en tu última serie para dejar el músculo al límite.</div>' : ''}
   ${sets.length ? `<button class="btn ${!done && work.length >= plan ? 'fill' : 'ghost'} w-full mt-2" data-act="${done ? 'undone' : 'doneex'}" data-id="${e.id}">${done ? '↩ Reabrir ejercicio' : '✅ Ejercicio terminado'}</button>` : ''}` : ''}
@@ -663,13 +672,17 @@ const INTAKE_Q = (miss, needDays, needLw, needPhase) => { const q = [];
   return '🆕 Configuración inicial (solo se pide esta primera vez, para definir tu objetivo y tu rutina). Antes de armar y bloquear tu rutina respóndeme esto, todo en un solo mensaje:\n' + q.map((x, i) => `${E[i]} ${x}`).join('\n'); };
 const routineExercisesForDate = iso => S.routineEdits[iso] || [];
 /** Tarjetas del día: aplica el Smart Swap de esa fecha (ejercicio propio con su historial) y marca el finalizador (último aislamiento de un músculo). */
+/** v35: series×reps escritos en el plan del día («Press inclinado 3×6-10»): mandan sobre los valores por defecto del catálogo. */
+const planDose = raw => { const m = /(\d{1,2})\s*[x×]\s*(\d{1,3}(?:\s*-\s*\d{1,3})?(?:\s*s)?)\s*$/i.exec(String(raw)); return m && +m[1] >= 1 && +m[1] <= 8 ? { sets: +m[1], rng: m[2].replace(/\s+/g, '') .replace(/s$/, ' s') } : null; };
 const cardsFor = iso => {
-  const base0 = uniqNames(routineExercisesForDate(iso)).map(exByName).filter(Boolean), seen = new Set();
-  // Smart Swap primero; luego filtro único por id (nunca dos tarjetas del mismo ejercicio) y el finalizador se recalcula sobre la lista ya limpia.
-  const sw = base0.map(e => { const s0 = S.swapsBy[iso]?.[e.id], alt = s0 && exById(s0.to); return alt ? { ...alt, swapFrom: e.id } : e; }).filter(x => { if (seen.has(x.id)) return false; seen.add(x.id); return true; });
+  const base0 = uniqNames(routineExercisesForDate(iso)).map(raw => { const e = exByName(raw), d = e && planDose(raw); return e ? (d ? { ...e, ...d } : e) : null; }).filter(Boolean), seen = new Set();
+  // Smart Swap primero (el sustituto conserva las series planeadas); luego filtro único por id y el finalizador se recalcula sobre la lista ya limpia.
+  const sw = base0.map(e => { const s0 = S.swapsBy[iso]?.[e.id], alt = s0 && exById(s0.to); return alt ? { ...alt, sets: e.sets, swapFrom: e.id } : e; }).filter(x => { if (seen.has(x.id)) return false; seen.add(x.id); return true; });
   return sw.map((x, i) => { const lastOfMuscle = !sw.slice(i + 1).some(o => o.k === x.k); return { ...x, fin: x.role === 'i' && lastOfMuscle && sw.slice(0, i).some(o => o.k === x.k) }; });
 };
 
+/** Series planeadas HOY para ese ejercicio (las ajustadas al volumen semanal y al tiempo), con respaldo al catálogo. */
+const planSetsOf = id => cardsFor(S.routineDate).find(c => c.id === id)?.sets || exById(id)?.sets || 3;
 const dayState = iso => {
   if (Object.values(S.logs).some(l => l.some(x => x.d === iso))) return 'done';
   if (S.dayRest[iso]) return 'rest';
@@ -692,7 +705,7 @@ const calendarCard = () => {
 const profileCard = () => `<div class="card"><div class="font-bold mb-2">1 · Perfil y objetivo</div>
   <div class="grid grid-cols-2 gap-2"><input id="pf-kg" type="number" inputmode="decimal" placeholder="Peso kg"><input id="pf-h" type="number" inputmode="numeric" placeholder="Altura cm">
   <input id="pf-a" type="number" inputmode="numeric" placeholder="Edad"><select id="pf-s"><option value="m">Hombre</option><option value="f">Mujer</option></select></div>
-  ${goalSelect(true)}<div class="text-xs text-zinc-500 mt-1">🔒 Al calcular, el tipo de dieta queda fijo: definición 10 semanas · volumen 12 · mantenimiento 8.</div>
+  ${goalSelect(true)}${actSelect()}<div class="text-xs text-zinc-500 mt-1">🔒 Al confirmar, el tipo de dieta queda fijo: definición 10 semanas · volumen 12 · mantenimiento 8. Antes verás el cálculo completo.</div>
   <button class="btn fill w-full mt-2" data-act="profile">Calcular mis macros</button></div>`;
 const nOn = (k, v) => { const c = S.nutritionPreferences[k]; return Array.isArray(c) ? c.includes(v) : String(c) === v; };
 const nGroup = q => q.text ? `<div class="nq"><div class="nq-t">${q.q}</div><div class="flex gap-2 mt-1"><input id="n-${q.k}" type="text" maxlength="200" class="flex-1" placeholder="Ej. odio el hígado, la avena me cae pesada" value="${esc(S.nutritionPreferences[q.k] || '')}"><button class="btn ghost" data-act="ntext" data-k="${q.k}">Guardar</button></div></div>` : `<div class="nq"><div class="nq-t">${q.q}${q.multi ? ' <span class="text-zinc-500">(varias)</span>' : ''}</div><div class="quick-prompts !mt-1">${q.opts.map(([v, l]) => `<button class="chip ${nOn(q.k, v) ? 'on' : ''}" data-act="nopt" data-k="${q.k}" data-v="${v}">${l}</button>`).join('')}</div>${q.k === 'budget' ? budgetHint() : ''}</div>`;
@@ -946,6 +959,7 @@ const routineDayPanel = () => {
   return `<div class="card routine-day-panel">
     <div class="font-bold text-lg capitalize">${date}</div>
     <div class="text-sm neon">${rest ? '😴 Día de descanso' : exercises.length ? esc(muscles || 'Sesión personalizada') : 'Sin definir: elige Entreno o Descanso'}</div>
+    ${!rest && exercises.length ? (() => { const cs = cardsFor(iso); return `<div class="text-xs text-zinc-400 mt-1">⏱ ~${X.sessionMinutes(cs, { goal: goalKey() })} min con calentamiento y descansos · ${cs.reduce((a, c) => a + (c.sets || 3), 0)} series${S.recNotes[iso]?.fit ? ` · ajustada a tus ${durationMin()} min` : ''}</div>`; })() : ''}
     ${planInfo(iso)}
     <div class="grid grid-cols-2 gap-2 mt-3"><button class="chip ${rest ? '' : 'on'}" data-act="daytype" data-t="train">🏋️ Entreno</button><button class="chip ${rest ? 'on' : ''}" data-act="daytype" data-t="rest">😴 Descanso</button></div>
     ${rest ? '' : `${dayBuilder()}
@@ -1090,14 +1104,15 @@ const wzView = () => {
     <div class="grid2 mt-2"><input id="wz-kg" type="text" inputmode="decimal" placeholder="Peso (kg)" value="${d.kg || ''}"><input id="wz-h" type="text" inputmode="numeric" placeholder="Estatura (cm)" value="${d.h || ''}"></div>
     <div class="grid2 mt-2"><input id="wz-a" type="text" inputmode="numeric" placeholder="Edad" value="${d.age || ''}"><div class="chips" style="margin:0">${wchip('sex', 'm', 'Hombre')}${wchip('sex', 'f', 'Mujer')}</div></div>
     <div class="wz-q">🥗 Objetivo con el cuerpo</div><div class="chips">${wchip('diet', 'cut', 'Definición')}${wchip('diet', 'bulk', 'Volumen')}${wchip('diet', 'maint', 'Mantenimiento')}</div>
-    <div class="text-xs text-zinc-500 mt-2">Si dices 1.66 m, escribe 166.</div>`;
+    <div class="wz-q">🚶 Fuera del gym, tu día es…</div><div class="chips">${wchip('act', 'sedentario', 'Sentado casi todo el día')}${wchip('act', 'ligero', 'Algo activo (camino/estoy de pie)')}${wchip('act', 'activo', 'Muy activo (trabajo físico)')}</div>
+    <div class="text-xs text-zinc-500 mt-2">Si dices 1.66 m, escribe 166. La actividad diaria cambia tu gasto hasta en 300-500 kcal: así tus calorías quedan exactas.</div>`;
   else body = `<div class="font-bold text-xl neon">Tus preferencias</div><div class="text-sm text-zinc-400 mb-1">Elige lo que más disfrutas y tienes a la mano: así no abandonas.</div>
     <div class="wz-q">🏋️ ¿Qué equipo prefieres usar? (varios)</div><div class="chips">${Object.entries(WZ_EQ).filter(([k]) => !home || ['mancuerna', 'peso'].includes(k)).map(([k, l]) => `<button class="chip ${(d.equip || []).includes(k) ? 'on' : ''}" data-act="wzeq" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="wz-q">🩹 ¿Alguna molestia o lesión?</div><div class="chips">${[['ninguna', 'Ninguna'], ['hombro', 'Hombro'], ['rodilla', 'Rodilla'], ['espalda', 'Espalda baja'], ['muneca', 'Muñeca/codo']].map(([k, l]) => `<button class="chip ${(d.inj || []).includes(k) ? 'on' : ''}" data-act="wzinj" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="text-xs text-zinc-500 mt-2">Evito los ejercicios que más cargan esa zona. Si el dolor es persistente, consulta a un profesional de la salud.</div>
     <div class="font-bold text-lg neon mt-4">Tu mecánica ideal</div>${mechForm(d.mech || {})}`;
-  return `<div style="padding:calc(env(safe-area-inset-top) + 18px) 0 40px"><img src="assets/logo.png" width="70" height="70" alt="" style="margin:0 auto 10px;border-radius:50%">${head}<div class="card">${body}</div>
-    <div class="flex gap-2 mt-3">${st > 1 ? '<button class="btn ghost flex-1" data-act="wzback">← Atrás</button>' : ''}<button class="btn fill flex-1" data-act="${st < 3 ? 'wznext' : 'wzfinish'}">${st < 3 ? 'Siguiente →' : '⚡ Generar mi rutina'}</button></div></div>`;
+  return `<div style="padding:calc(env(safe-area-inset-top) + 18px) 0 40px"><img src="assets/logo.png" width="70" height="70" alt="" style="margin:0 auto 10px;border-radius:50%">${proposalBanner('wizard')}${head}<div class="card">${body}</div>
+    <div class="flex gap-2 mt-3">${st > 1 ? '<button class="btn ghost flex-1" data-act="wzback">← Atrás</button>' : ''}<button class="btn fill flex-1" data-act="${st < 3 ? 'wznext' : 'wzfinish'}">${st < 3 ? 'Siguiente →' : '👀 Ver mi plan antes de generarlo'}</button></div></div>`;
 };
 const onboardingView = () => {
   const p = S.trainingPreferences, ready = S.trainingConfigured;
@@ -1115,7 +1130,7 @@ const onboardingView = () => {
 const trainView = () => `<div class="section-subtabs" role="tablist" aria-label="Sección Entrenar">
   <button class="chip ${S.trainingSectionTab === 'coach' ? 'on' : ''}" role="tab" aria-selected="${S.trainingSectionTab === 'coach'}" data-act="traintab" data-tab="coach">💬 Entrenador IA</button>
   <button class="chip ${S.trainingSectionTab === 'routine' ? 'on' : ''}" role="tab" aria-selected="${S.trainingSectionTab === 'routine'}" data-act="traintab" data-tab="routine" >📋 Tu Rutina</button>
-</div>
+</div>${proposalBanner('routine', 'day', 'wizard')}
 ${S.trainingSectionTab === 'coach' ? coachPanel() : trainingRoutinePanel()}`;
 
 const foodView = () => {
@@ -1123,12 +1138,12 @@ const foodView = () => {
   const tabs = `<div class="section-subtabs" role="tablist" aria-label="Sección Nutrición">
     <button class="chip ${S.nutritionSectionTab === 'chat' ? 'on' : ''}" role="tab" aria-selected="${S.nutritionSectionTab === 'chat'}" data-act="nutritiontab" data-tab="chat">💬 Nutricionista IA</button>
     <button class="chip ${S.nutritionSectionTab === 'plan' ? 'on' : ''}" role="tab" aria-selected="${S.nutritionSectionTab === 'plan'}" data-act="nutritiontab" data-tab="plan" ${unlocked ? '' : 'disabled'}>🍽️ Tu Plan Nutricional</button>
-  </div>`;
+  </div>${proposalBanner('diet', 'foods', 'menu')}`;
   if (S.nutritionSectionTab === 'chat') return `${tabs}${nutritionCoachCard()}`;
   const profileSetup = !S.target ? `<div class="card"><div class="font-bold mb-2">Perfil inicial</div>
   <div class="grid grid-cols-2 gap-2"><input id="pf-kg" type="number" inputmode="decimal" placeholder="Peso kg"><input id="pf-h" type="number" inputmode="numeric" placeholder="Altura cm">
   <input id="pf-a" type="number" inputmode="numeric" placeholder="Edad"><select id="pf-s"><option value="m">Hombre</option><option value="f">Mujer</option></select></div>
-  ${goalSelect(false)}<div class="text-xs text-zinc-500 mt-1">🔒 Al calcular, el tipo de dieta queda fijo: definición 10 semanas · volumen 12 · mantenimiento 8.</div>
+  ${goalSelect(false)}${actSelect()}<div class="text-xs text-zinc-500 mt-1">🔒 Al confirmar, el tipo de dieta queda fijo: definición 10 semanas · volumen 12 · mantenimiento 8. Antes verás el cálculo completo.</div>
   <button class="btn fill w-full mt-2" data-act="profile">Calcular objetivos</button></div>` : '';
   if (!S.target) return `${tabs}${profileSetup}<div class="card text-sm text-zinc-400">Configura tus macros para abrir el plan. Tus hábitos y preferencias ya se guardaron desde el chat.</div>`;
   const b = budget(today()), sc = E.scale(nutritionTarget(), b), m = S.macros, pv = S.preview;
@@ -1282,13 +1297,12 @@ const exThumbImg = (name, ph = '▶') => { const m = exMedia(name); return m ? `
 const exThumb = name => `<span class="exthumb" aria-hidden="true">${exThumbImg(name, '🏋️')}</span>`;
 /** Respaldo SIEMPRE disponible: figura animada del movimiento (todo ejercicio tiene preview aunque no esté en el catálogo de fotos). */
 const motionStage = (type, small) => `<div class="exmedia fallback ${small ? 'sm' : ''} ready"><svg class="motion-demo-svg motion-${type}" viewBox="0 0 200 120" aria-hidden="true"><g class="motion-figure"><circle class="motion-outline" cx="100" cy="30" r="9"/><path class="motion-outline" d="M100 40v34M100 74l-16 30M100 74l16 30M100 50l-24 14M100 50l24 14"/></g><line class="motion-bar" x1="62" y1="62" x2="138" y2="62"/></svg><span class="exbadge">Guía de movimiento</span></div>`;
-const REST_TXT = { H: '2:30-4 min', M: '1:30-2:30 min', L: '1-1:30 min', S: '45-60 s' };
 /** Guía dentro de la tarjeta abierta: animación + equipo + series + descanso + 3 pasos de técnica. Tocarla abre el detalle. */
 function exGuide(e, name) {
   const m = exMedia(name), type = exerciseMotionType(name), cues = CUES[type] || CUES.push;
   const stage = m ? `<div class="exmedia sm ready"><img class="fa" src="${m.a}" alt="${esc(name)} posición inicial" decoding="async"><img class="fb" src="${m.b}" alt="${esc(name)} posición final" decoding="async"><span class="exbadge">▶ Toca para ver completo</span></div>`
     : m === undefined ? '<div class="exmedia sm skeleton"><span class="exbadge">Cargando…</span></div>' : motionStage(type, true);
-  const tags = [X.EQ?.[e.eq], e.sets ? `${e.sets}×${e.rng}` : '', e.uni ? 'peso por mano' : '', e.rest ? `descanso ${REST_TXT[e.rest]}` : ''].filter(Boolean).map(t => `<span class="extag">${esc(t)}</span>`).join('');
+  const tags = [X.EQ?.[e.eq], e.sets ? `${e.sets}×${e.rng}` : '', e.uni ? 'peso por mano' : '', e.rest ? `descanso ~${X.fmtRest(X.restBase(e.rest, goalKey()))} min` : ''].filter(Boolean).map(t => `<span class="extag">${esc(t)}</span>`).join('');
   return `<div class="exguide" data-act="exercisevideo" data-exercise="${esc(name)}">${stage}<div class="exinfo"><div class="extags">${tags}</div><ol class="excues sm">${cues.map((c, i) => `<li><b class="neon">${i + 1}</b><span>${esc(c)}</span></li>`).join('')}</ol></div></div>`;
 }
 
@@ -1327,6 +1341,26 @@ const CUES = {
   raise: ['Torso estable, leve flexión de codos.', 'Sube hasta la altura del hombro (o el pico del músculo) sin impulso.', 'Baja lento; la fase negativa también cuenta.'],
   extension: ['Codos fijos junto al cuerpo o sobre la cabeza.', 'Extiende por completo y aprieta el tríceps 1 s.', 'Regresa controlado sin que los codos se muevan.'],
 };
+/* v35: errores más comunes y respiración por patrón de movimiento (se muestran en «Cómo se hace») */
+const MISTAKES = {
+  push: ['Rebotar o recortar el rango: baja hasta el estiramiento, controlado.', 'Codos abiertos a 90°: llévalos a ~45-60° del torso para cuidar el hombro.', 'Perder las escápulas atrás o despegar los glúteos del banco.'],
+  pull: ['Tirar con impulso del torso o solo con los brazos.', 'Encoger los hombros hacia las orejas.', 'Cortar la fase de estiramiento: suelta hasta estirar por completo.'],
+  squat: ['Rodillas hacia dentro al subir.', 'Despegar los talones o redondear la espalda abajo.', 'Bajar rápido y rebotar sin control.'],
+  hinge: ['Redondear la espalda baja: la cadera va atrás, no hacia abajo.', 'Alejar la carga del cuerpo.', 'Arquear la espalda arriba en vez de apretar el glúteo.'],
+  curl: ['Balancear el cuerpo o adelantar los codos.', 'Bajar rápido: la negativa también construye músculo.', 'Doblar las muñecas al subir.'],
+  raise: ['Usar impulso o encoger el trapecio.', 'Cargar tanto que dejas de controlar la bajada.', 'Codos bloqueados: mantén una leve flexión.'],
+  extension: ['Abrir o mover los codos.', 'Cargar tanto que se vuelve un press.', 'No extender por completo.'],
+};
+const BREATH = { push: 'Inhala al bajar, aprieta el abdomen y exhala al empujar.', pull: 'Exhala al tirar, inhala al soltar despacio.', squat: 'Toma aire y aprieta el abdomen antes de bajar; exhala al pasar la parte difícil.', hinge: 'Aire y abdomen firme antes de bajar; exhala arriba al extender la cadera.', curl: 'Exhala al subir, inhala al bajar.', raise: 'Exhala al subir, inhala al bajar lento.', extension: 'Exhala al extender, inhala al volver.' };
+const GOAL_REST_TXT = { fuerza: 'para repetir la carga pesada', definición: 'denso, sin perder reps', mantenimiento: 'moderado', hipertrofia: 'para rendir en cada serie' };
+/** Ficha del ejercicio: músculo, equipo, dosis planeada hoy, descanso según TU objetivo y RIR de la semana del bloque. */
+function exFacts(name) {
+  const e = exByName(name), card = e && cardsFor(S.routineDate).find(c => c.id === e.id || c.swapFrom === e.id), x = card || e; if (!x) return null;
+  const goal = goalKey(), lvl = S.trainingPreferences.level || 'intermedio', plan = E.rirPlan(S.meso?.weeks || 8, lvl), wk = plan[Math.max(0, mesoWeek() - 1)] ?? plan[0];
+  const rest = x.rest ? X.restBase(x.rest, goal) : null, gk = X.restGoal(goal);
+  return { card, id: card?.id, muscle: LABEL[x.k] || x.m || '', eq: X.EQ[x.eq] || '', dose: x.sets ? `${x.sets}×${x.rng}` : '', uni: x.uni, planned: !!card,
+    rest: rest && `${X.fmtRest(rest)} min ${GOAL_REST_TXT[gk] || ''}`.trim(), rir: wk === 'descarga' ? 'Semana de descarga: RIR 3-4, menos series' : `RIR ${wk} esta semana (semana ${mesoWeek()})` };
+}
 
 /* ---------- XP, niveles y racha: se calculan SIEMPRE a partir de tus registros ---------- */
 const RANKS = [[1, 'Novato'], [5, 'Agresivo'], [10, 'Bestia'], [15, 'Titán'], [25, 'Élite'], [40, 'Leyenda']];
@@ -1495,6 +1529,7 @@ ${hydraCard()}
 
 const sheet = () => {
   const m = S.modal; if (!m) return '';
+  if (m.type === 'proposal') return proposalSheet();
   if (m.type === 'acr') { const g = GLOSSARY[m.k];
     return `<div class="sheet"><div><div class="text-xs text-zinc-500 uppercase tracking">Significado</div><div class="font-bold text-lg neon">${esc(m.k)} · ${esc(g.n)}</div><div class="text-sm mt-2">${esc(g.d)}</div>${g.p ? `<div class="text-sm mt-2">🎯 Te conviene si ${esc(g.p)}</div>` : ''}${g.a ? `<div class="text-sm text-zinc-400 mt-2">📲 En tu plan: ${esc(g.a)}</div>` : ''}<button class="btn ghost w-full mt-3" data-act="closemodal">Cerrar</button></div></div>`; }
   if (m.type === 'mech') return `<div class="sheet"><div style="max-height:92vh;overflow:auto"><div class="text-xs text-zinc-500 uppercase tracking">Entrenamiento</div><div class="font-bold text-xl neon">⚙️ Preferencias mecánicas</div>
@@ -1588,8 +1623,12 @@ const sheet = () => {
     <button class="btn fill w-full mt-4" data-act="setsave">Guardar serie</button>
     <button class="btn ghost w-full mt-2" data-act="closemodal">Cancelar</button></div></div>`;
   }
-  if (m.type === 'swap') return `<div class="sheet"><div style="max-height:90vh;overflow:auto"><div class="font-bold mb-1">🔁 Smart Swap</div><div class="text-xs text-zinc-500 mb-3">2 alternativas reales para ${esc(m.name)}: mismo músculo y misma tensión, que <b>no están en tu rutina de hoy</b>. Solo para hoy: tu rutina no cambia.</div>
-    ${m.opts.map(o => `<button class="btn w-full mb-2" style="text-align:left;height:auto;padding:12px" data-act="doswap" data-to="${o.id}"><b>${esc(o.n)}</b><div class="text-xs text-zinc-400 mt-1">${esc(o.eqn)} · ${o.sets}×${o.rng}</div><div class="text-xs neon mt-1">${o.w != null ? `Empieza con ≈ <b>${o.w} kg${o.uni ? ' por mano' : ''}</b> (RIR 2-3)` : o.bw ? 'Peso corporal o asistencia: elige la que te deje hacer 8 reps buenas' : 'Empieza ligero y sube hasta RIR 2-3'}</div></button>`).join('') || '<div class="text-sm text-zinc-400">No hay más alternativas de este músculo con tu equipo.</div>'}
+  if (m.type === 'swap') return `<div class="sheet"><div class="swap-sheet">
+    <div class="flex justify-between items-center gap-2"><div class="font-black text-lg">${m.busy ? `🚧 ${esc(m.eqn)} ocupada` : '🔁 Smart Swap'}</div><button class="icon-btn" data-act="closemodal" aria-label="Cerrar">×</button></div>
+    <div class="text-xs text-zinc-400 mb-3">${m.busy ? `No pierdas el ritmo: alternativas para <b>${esc(m.name)}</b> con <b>otro equipo</b>, mismo músculo y las mismas series. Solo para hoy: tu plan no cambia.` : `Alternativas reales para ${esc(m.name)}: mismo músculo y misma tensión, que <b>no están en tu rutina de hoy</b>. Solo para hoy: tu rutina no cambia.`}</div>
+    ${m.busy && m.later ? `<button class="swap-opt later" data-act="exlater"><b>⏳ Hacerlo después</b><span>Sigue con <b>${esc(m.later)}</b> y vuelve a este cuando se libere. Mejor opción si la espera es corta: conservas tu progresión.</span></button>` : ''}
+    ${m.logged ? '<div class="pp-tip">Ya registraste series de este ejercicio: para no mezclar el historial, espera a que se libere (usa el descanso) o pásalo para después.</div>' : ''}
+    ${m.opts.map((o, i) => `<button class="swap-opt" data-act="doswap" data-to="${o.id}"><b>${i === 0 ? '⭐ ' : ''}${esc(o.n)}</b><span class="swap-tags"><i>${esc(o.eqn)}</i><i>${o.sets}×${esc(o.rng)}</i>${o.same ? '<i class="ok">mismo movimiento</i>' : '<i>mismo músculo</i>'}</span><span class="neon">${o.w != null ? `Empieza con ≈ <b>${o.w} kg${o.uni ? ' por mano' : ''}</b> (RIR 2-3)` : o.bw ? 'Peso corporal o asistencia: elige la que te deje hacer 8 reps buenas' : 'Empieza ligero y sube hasta RIR 2-3'}</span></button>`).join('') || (m.logged ? '' : '<div class="text-sm text-zinc-400">No hay más alternativas de este músculo con tu equipo.</div>')}
     ${m.cur ? '<button class="btn ghost w-full" data-act="doswap" data-to="">↩ Volver al original</button>' : ''}
     <button class="btn ghost w-full mt-2" data-act="closemodal">Cerrar</button></div></div>`;
   if (m.type === 'routineedit') return `<div class="sheet"><div class="exercise-modal">
@@ -1599,19 +1638,26 @@ const sheet = () => {
     <div class="flex gap-2 mt-3"><button class="btn fill flex-1" data-act="saveRoutineExercise">Guardar</button><button class="btn ghost flex-1" data-act="closemodal">Cancelar</button></div>
   </div></div>`;
   if (m.type === 'exercisevideo') {
-    const cues = CUES[m.motion] || CUES.push, enQ = m.media?.n || enGuess(m.name);
+    const cues = CUES[m.motion] || CUES.push, errs = MISTAKES[m.motion] || MISTAKES.push, enQ = m.media?.n || enGuess(m.name), F = exFacts(m.name), v = m.view || 'anim', sp = m.speed || 'norm';
     const ytEs = videoUrl(m.name), ytEn = 'https://www.youtube.com/results?search_query=' + encodeURIComponent('how to ' + enQ + ' proper form');
+    const seg = (act, cur, opts) => `<div class="seg" role="group">${opts.map(([val, l]) => `<button class="${cur === val ? 'on' : ''}" data-act="${act}" data-v="${val}" aria-pressed="${cur === val}">${l}</button>`).join('')}</div>`;
     const stage = m.media
-      ? `<div class="exmedia ready"><img class="fa" src="${m.media.a}" alt="${esc(m.name)} posición inicial" decoding="async"><img class="fb" src="${m.media.b}" alt="${esc(m.name)} posición final" decoding="async"><span class="exbadge">▶ Ejercicio completo · en bucle</span></div>
-         <div class="exframes"><figure><img src="${m.media.a}" alt="Inicio"><figcaption>1 · Inicio</figcaption></figure><div class="exarrow">→</div><figure><img src="${m.media.b}" alt="Final"><figcaption>2 · Final</figcaption></figure></div>`
-      : m.loading ? '<div class="exmedia skeleton"><span class="exbadge">Cargando ejercicio…</span></div>'
+      ? `<div class="exmedia xl ready v-${v} sp-${sp}" data-act="exbig" role="button" aria-label="${m.big ? 'Reducir' : 'Ampliar'} imagen"><img class="fa" src="${m.media.a}" alt="${esc(m.name)} posición inicial" decoding="async"><img class="fb" src="${m.media.b}" alt="${esc(m.name)} posición final" decoding="async">
+           <span class="exbadge">${v === 'anim' ? '▶ Movimiento completo · en bucle' : v === 'a' ? '1 · Posición inicial' : '2 · Posición final'}</span><span class="exzoom" aria-hidden="true">${m.big ? '↙' : '⛶'}</span></div>
+         <div class="ex-ctrl">${seg('exview', v, [['anim', '▶ Animado'], ['a', '1 · Inicio'], ['b', '2 · Final']])}${v === 'anim' ? seg('exspeed', sp, [['slow', '🐢 Lento'], ['norm', 'Normal'], ['fast', '⚡ Rápido']]) : ''}</div>`
+      : m.loading ? '<div class="exmedia xl skeleton"><span class="exbadge">Cargando ejercicio…</span></div>'
       : motionStage(m.motion) + '<div class="text-xs text-zinc-500 mt-1">Sin foto en el catálogo para este ejercicio: sigue la guía y mira el video completo en YouTube ↓</div>';
-    return `<div class="sheet"><div class="exercise-modal">
-    <div class="flex justify-between items-start gap-2"><div><div class="text-xs text-zinc-500 uppercase tracking">Cómo se hace</div><div class="font-bold text-lg">${esc(m.name)}</div></div><button class="icon-btn" data-act="closemodal" aria-label="Cerrar">×</button></div>
+    const facts = !F ? '' : `<div class="exfacts">${[['💪', 'Músculo', F.muscle], ['🏋️', 'Equipo', F.eq + (F.uni ? ' · por mano' : '')], ['🎯', F.planned ? 'Tu plan hoy' : 'Series×reps', F.dose], ['⏲️', 'Descanso', F.rest], ['📉', 'Esfuerzo', F.rir]].filter(r => r[2]).map(([i, k, val]) => `<div><span>${i} ${k}</span><b>${esc(val)}</b></div>`).join('')}</div>`;
+    return `<div class="sheet"><div class="exercise-modal ${m.big ? 'big' : ''}">
+    <div class="flex justify-between items-start gap-2"><div class="min-w-0"><div class="text-xs text-zinc-500 uppercase tracking">Cómo se hace</div><div class="font-black text-xl leading-tight">${esc(clean(m.name))}</div></div><button class="icon-btn" data-act="closemodal" aria-label="Cerrar">×</button></div>
     ${ytBlock(m)}
-    <div class="motion-stage mt-3 ${m.yt ? 'hidden' : ''}">${stage}${m.media ? `<div class="text-xs text-zinc-500 mt-1">${esc(m.media.n)} · free-exercise-db</div>` : ''}</div>
-    <ol class="excues">${cues.map((c, i) => `<li><b class="neon">${i + 1}</b><span>${esc(c)}</span></li>`).join('')}</ol>
-    <div class="grid grid-cols-2 gap-2 mt-3"><a class="btn fill" href="${ytEs}" target="_blank" rel="noopener">▶ Video en YouTube</a><a class="btn" href="${ytEn}" target="_blank" rel="noopener">▶ En inglés ↗</a></div>
+    <div class="motion-stage mt-3 ${m.yt ? 'hidden' : ''}">${stage}${m.media ? `<div class="text-xs text-zinc-500 mt-1">Toca la imagen para ${m.big ? 'reducirla' : 'verla en grande'} · ${esc(m.media.n)} · free-exercise-db</div>` : ''}</div>
+    <div class="ex-more">${facts}
+    <div class="ex-h">✅ Técnica paso a paso</div><ol class="excues">${cues.map((c, i) => `<li><b class="neon">${i + 1}</b><span>${esc(c)}</span></li>`).join('')}</ol>
+    <div class="ex-h">🌬️ Respiración</div><div class="text-sm text-zinc-300">${esc(BREATH[m.motion] || BREATH.push)}</div>
+    <div class="ex-h">⚠️ Errores que debes evitar</div><ul class="exerrs">${errs.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+    ${F?.id ? `<div class="grid grid-cols-2 gap-2 mt-3"><button class="btn ghost" data-act="swap" data-id="${F.id}">🔁 Smart Swap</button><button class="btn ghost busy-btn" data-act="swap" data-busy="1" data-id="${F.id}">🚧 Máquina ocupada</button></div>` : ''}
+    <div class="grid grid-cols-2 gap-2 mt-2"><a class="btn fill" href="${ytEs}" target="_blank" rel="noopener">▶ Video en YouTube</a><a class="btn" href="${ytEn}" target="_blank" rel="noopener">▶ En inglés ↗</a></div></div>
     <button class="btn ghost w-full mt-2" data-act="closemodal">Cerrar</button>
   </div></div>`;
   }
@@ -1783,8 +1829,8 @@ const ACT = {
     else if (ex.has(d.id)) ex.delete(d.id); else ex.add(d.id);
     p.excluded = [...ex]; S.nutritionPreferences = p; store.set('nutritionPreferences', p);
   },
-  foodsgo() { const first = !S.foodsOk; S.foodsOk = true; store.set('foodsOk', true); S.modal = null;
-    if (first) { S.nutritionSectionTab = 'plan'; toast('✅ Plan nutricional listo'); if (S.target && S.pdfWeek !== mondayOf(today())) ACT.pdfweek({ off: '0' }); } else toast('✅ Alimentos guardados · menú y compras recalculados'); },
+  foodsgo() { if (!S.foodsOk) { S.modal = null; return void propose('foods', ['foodsOk'], () => { S.foodsOk = true; }); } // v35: la primera vez se ve el menú antes de generarlo
+    S.modal = null; toast('✅ Alimentos guardados · menú y compras recalculados'); },
   photofood() { if (photoBlocked()) return; $('#ph-food')?.click(); },
   photolabel() { if (photoBlocked()) return; $('#ph-label')?.click(); },
   pvdel(d) { pvSync(); const p = S.preview; if (!p?.items) return; p.items.splice(+d.i, 1); if (!p.items.length) S.preview = null; else p.uid = Date.now(); }, // nuevo uid: los campos se redibujan con sus valores
@@ -1837,18 +1883,7 @@ const ACT = {
     if (S.wz.step === 2) { if (!(d.kg > 30 && d.kg < 300 && d.h > 120 && d.h < 230 && d.age > 13 && d.age < 90)) return alert('Revisa peso (kg), estatura (cm, ej. 166) y edad.'); if (!d.sex || !d.diet) return alert('Elige tu sexo y tu objetivo con el cuerpo.'); }
     S.wz.step++; wzSave(); window.scrollTo?.(0, 0); },
   wzfinish() { wzCapture(); const d = wzd(); if (!(d.equip || []).length) return alert('Elige al menos un tipo de equipo (o «Peso corporal»).'); if (!(d.inj || []).length) return alert('Marca «Ninguna» o la zona con molestia.');
-    const sc = WZ_DAYS[d.sched], days = sc.days, split = d.split || 'Push/Pull/Legs', cycle = !!sc.cycle, restDays = cycle ? sc.rest : 7 - days;
-    const wd = days === 3 ? [1, 3, 5] : days === 4 ? [1, 2, 4, 6] : days === 5 ? [1, 2, 3, 5, 6] : [1, 2, 3, 4, 5, 6];
-    const schedule = { days, split, cycle, workDays: days, restDays, startDate: today(), named: false, weekdays: wd };
-    Object.assign(S.trainingPreferences, { goal: d.goal, level: d.level, place: d.place, duration: d.duration + ' min', equip: d.equip, injuries: d.inj.includes('ninguna') ? 'ninguna' : d.inj.join(', '), phaseDiet: d.diet, bodyKg: d.kg, heightCm: d.h, age: d.age, sex: d.sex, mech: { ...(d.mech || {}) } }); X.setMech(S.trainingPreferences.mech);
-    S.trainingSchedule = schedule; const request = { days, split, cycle, restDays, schedule, goal: d.goal, level: d.level, lw: { none: true } };
-    S.trainingPlan = buildTrainingPlan('', request); S.trainingConfigured = true; S.trainingOnboarded = true; S.showRoutine = false; S.coachPending = null;
-    S.planLock = makeLock(); S.profile = { h: d.h, age: d.age, sex: d.sex, goal: d.diet }; S.dietLock = makeDietLock(d.diet); S.target = E.initial({ kg: d.kg, ...S.profile }); S.weights = [{ d: today(), kg: d.kg }];
-    S.comfortUntil = dAdd(6); store.set('comfortUntil', S.comfortUntil); store.set('comfortSeen', true); S.onboarded = true; store.set('onboarded', true);
-    ['trainingConfigured', 'trainingOnboarded', 'trainingSchedule', 'trainingPlan', 'trainingPreferences', 'planLock', 'coachPending', 'dietLock', 'profile', 'target', 'weights'].forEach(k => store.set(k, S[k]));
-    saveBody(S.user.id, { weight: d.kg }); applyPlanToCalendar(); store.set('wzDraft', {}); S.wz = { step: 1, d: {} }; S.screen = 'app';
-    S.coachChat = [{ role: 'assistant', text: `✅ Rutina lista: ${days} días${cycle ? ` + ${restDays} de descanso (ciclo)` : ' por semana'} · ${split} · ${d.goal} · ${d.place}. Tus calorías: ${S.target.kcal} kcal (P ${S.target.p} · C ${S.target.c} · G ${S.target.f}). Tienes 7 días para cambiar ejercicios por otros más cómodos en la pestaña de entrenamiento.` }]; store.set('coachChat', S.coachChat);
-    toast('⚡ Tu rutina está lista · ajusta tus ejercicios en 🛠️'); },
+    propose('wizard', [...ROUTINE_KEYS, ...DIET_KEYS], () => wzApply(d), { kg: d.kg }); }, // v35: primero la propuesta; se genera al confirmar
   connretry() { if (!hasAiKey()) { S.modal = { type: 'aisetup' }; return; } S.modal = null; startConnect(); },
   connoffline() { if (!hasAiKey()) store.set('aiAsked', true); setOffline(true); S.offlineMode = true; S.screen = 'app'; S.modal = { type: 'offlinehelp' }; },
   connskip() { S.screen = 'app'; }, // entra sin esperar: la conexión sigue en segundo plano y se ve en la franja
@@ -1909,10 +1944,22 @@ const ACT = {
   exercisevideo(d) {
     const name = d.exercise || routineExercisesForDate(S.routineDate)[Number(d.index)] || 'Ejercicio';
     const m0 = exMedia(name); // si la tarjeta ya la precargó, el modal abre sin esperar
-    S.modal = { type: 'exercisevideo', name, motion: exerciseMotionType(name), loading: m0 === undefined, media: m0 || null, ytLoading: !!S.ytkey };
+    S.modal = { type: 'exercisevideo', name, motion: exerciseMotionType(name), loading: m0 === undefined, media: m0 || null, ytLoading: !!S.ytkey, view: 'anim', speed: store.get('exSpeed', 'norm') };
     if (m0 === undefined) loadExMedia(name); loadYT(name);
   },
+  exview(d) { if (S.modal?.type === 'exercisevideo') S.modal = { ...S.modal, view: d.v }; },
+  exspeed(d) { if (S.modal?.type === 'exercisevideo') S.modal = { ...S.modal, speed: d.v }; store.set('exSpeed', d.v); },
+  exbig() { if (S.modal?.type === 'exercisevideo') S.modal = { ...S.modal, big: !S.modal.big }; },
   closemodal() { if (S.modal?.type === 'titan') store.set('titanSeen', today()); S.modal = null; },
+  /* v35: propuesta de rutina/dieta → confirmar, descartar, pedir cambios o reabrir */
+  propok() { commitProposal(); },
+  propno() { discardProposal(); },
+  propopen() { if (S.proposal) S.modal = { type: 'proposal' }; },
+  propedit() { const P = S.proposal; S.modal = null; if (!P) return;
+    if (P.kind === 'wizard') { S.wz.step = 1; window.scrollTo?.(0, 0); toast('Cambia lo que quieras y vuelve a generar'); }
+    else if (P.kind === 'routine') { S.view = 'train'; S.trainingSectionTab = 'coach'; toast('Escríbele al entrenador qué cambiarías'); }
+    else if (P.kind === 'diet') { S.view = 'food'; S.nutritionSectionTab = 'chat'; toast('Dile al nutricionista qué ajustarías'); }
+    else toast('La propuesta queda pendiente: revísala cuando quieras'); },
   acr(d) { if (GLOSSARY[d.k]) S.modal = { type: 'acr', k: d.k }; },
   dellast(d) { const l = S.logs[d.id]; if (l?.length && confirm('¿Borrar la última serie de este ejercicio?')) { l.pop(); store.set('logs', S.logs); } },
   offopen() { S.off = { id: null, qty: 1, text: '', k: '', img: null, ai: null, useAi: false, v: 'manual', msg: '' }; S.modal = { type: 'offplan' }; },
@@ -1954,9 +2001,9 @@ const ACT = {
   daypreset(d) { if (planLockActive()) return lockedToast(); S.dayMuscles[S.routineDate] = [...PRESETS[d.p]]; store.set('dayMuscles', S.dayMuscles); },
   daygenerate() { if (planLockActive()) return lockedToast();
     const ks = S.dayMuscles[S.routineDate] || []; if (!ks.length) return alert('Elige al menos un músculo');
-    delete S.dayRest[S.routineDate]; store.set('dayRest', S.dayRest);
-    S.routineEdits[S.routineDate] = uniqNames(strategicOrder(ks).flatMap(k => CATALOG[k])); delete S.doneEx[S.routineDate]; store.set('doneEx', S.doneEx);
-    S.open = exByName(S.routineEdits[S.routineDate][0])?.id || null; store.set('routineEdits', S.routineEdits); S.customDay[S.routineDate] = true; store.set('customDay', S.customDay);
+    propose('day', DAY_KEYS, () => { const iso = S.routineDate; delete S.dayRest[iso]; // v35: series según volumen semanal y tiempo, y confirmación antes de generar
+      S.routineEdits[iso] = tuneDay(uniqNames(strategicOrder(ks).flatMap(k => CATALOG[k])), S.trainingConfigured ? weeklyFreq() : {}).list; delete S.doneEx[iso];
+      S.customDay[iso] = true; DAY_KEYS.forEach(k => store.set(k, S[k])); });
   },
   tab: d => { S.tab = d.t; S.open = null; }, toggle: d => { S.open = S.open === d.id ? null : d.id; if (S.open) syncRestOnOpen(S.open); },
   devil: d => { S.devil[d.id] = !S.devil[d.id]; if (!S.devil[d.id]) delete S.drop[d.id]; },
@@ -1967,7 +2014,7 @@ const ACT = {
     if (raveOn() && E.isPR(hist, w, r)) return alert('🔒 PR bloqueado por Modo Rave (48 h). Baja la carga o las reps.');
     const k = MAP[exById(d.id).m];
     if (weekDone(k) >= MUSCLES[k].mrv && !confirm(`Ya alcanzaste el MRV de ${MUSCLES[k].n} esta semana (${MUSCLES[k].mrv} series). ¿Registrar igual?`)) return;
-    const n = todaySets(d.id).filter(x => x.t !== 'w' && x.t !== 'drop').length, plan = exById(d.id).sets || 3;
+    const n = todaySets(d.id).filter(x => x.t !== 'w' && x.t !== 'drop').length, plan = planSetsOf(d.id);
     S.modal = { type: 'setlog', id: d.id, w, r, t: Math.min(4, n + 1), rir: 2, fail: 'Músculo objetivo', devil: !!S.devil[d.id], last: n + 1 >= plan };
   },
   setpick(d) { S.modal = { ...S.modal, t: d.v === 'w' ? 'w' : +d.v }; },
@@ -1981,7 +2028,7 @@ const ACT = {
     const row = { d: today(), ts: Date.now(), w: m.w, r: m.r, rir: warm ? 4 : m.rir, fail, devil: dropNow, t: m.t, pr: isPR && !raveOn() };
     (S.logs[m.id] ||= []).push(row); store.set('logs', S.logs);
     saveSet(S.user.id, { exercise: m.id, weight: m.w, reps: m.r, rir: row.rir, failure: fail, devil: row.devil });
-    let rp; const plan = ex.sets || 3, workN = todaySets(m.id).filter(x => x.t !== 'w' && x.t !== 'drop').length;
+    let rp; const plan = planSetsOf(m.id), workN = todaySets(m.id).filter(x => x.t !== 'w' && x.t !== 'drop').length;
     S.modal = null; S.fresh = m.id; celebrate(m.id, isPR && !raveOn());
     if (dropNow) { // drop set: −20 % en cascada, sin descanso
       const ws = dropWs(m.w); S.drop[m.id] = { step: 0, ws }; rp = { sec: 10, why: `Drop set: baja a ${ws[0]} kg YA (−20 %), sin descansar` };
@@ -2001,17 +2048,30 @@ const ACT = {
     if (p.step >= 3) { delete S.drop[id]; xpToast(xb); finishExercise(id, true, 'end'); }
     else { startRest(10, `Drop set: baja a ${p.ws[p.step]} kg YA, sin descansar`); xpToast(xb); }
   },
-  dropskip(d) { delete S.drop[d.id]; if (todaySets(d.id).filter(x => x.t !== 'w' && x.t !== 'drop').length >= (exById(d.id).sets || 3) && !isDone(d.id)) finishExercise(d.id, true); },
+  dropskip(d) { delete S.drop[d.id]; if (todaySets(d.id).filter(x => x.t !== 'w' && x.t !== 'drop').length >= planSetsOf(d.id) && !isDone(d.id)) finishExercise(d.id, true); },
   doneex(d) { finishExercise(d.id, false); }, // marca terminado y pasa al siguiente ejercicio del orden de la rutina
   undone(d) { delete (S.doneEx[S.routineDate] || {})[d.id]; store.set('doneEx', S.doneEx); S.open = d.id; },
   swap(d) {
     const iso = S.routineDate, cards = cardsFor(iso), cur = cards.find(c => c.id === d.id); if (!cur) return;
-    if (!cur.swapFrom && todaySets(d.id).length) return alert('Ya registraste series de este ejercicio: cámbialo antes de empezar o termínalo.');
+    const busy = d.busy === '1', logged = !cur.swapFrom && todaySets(d.id).length > 0;
+    if (logged && !busy) return alert('Ya registraste series de este ejercicio: cámbialo antes de empezar o termínalo.');
     const orig = exById(cur.swapFrom || d.id), exclude = [cur.n, ...routineExercisesForDate(iso), ...Object.keys(S.logs).filter(id => todaySets(id).length).map(id => exById(id)?.n).filter(Boolean)];
     const ref = bestRef(orig), bw = S.weights?.at(-1)?.kg || S.trainingPreferences?.bodyKg, lvl = S.trainingPreferences?.level, sex = S.profile?.sex;
-    const opts = X.swapOptions(orig, { exclude, equip: S.trainingPreferences?.equip || [], place: S.trainingPreferences?.place === 'casa' ? 'casa' : 'gimnasio' })
-      .map(o => ({ id: o.id, n: o.n, eqn: X.EQ[o.eq], sets: o.sets, rng: o.rng, uni: o.uni, bw: o.bw, w: X.suggestWeight(o, { ref, bw, level: lvl, sex })?.w ?? null }));
-    S.modal = { type: 'swap', id: orig.id, name: orig.n, opts, cur: !!cur.swapFrom };
+    const opts = logged ? [] : X.swapOptions(orig, { exclude, equip: S.trainingPreferences?.equip || [], place: S.trainingPreferences?.place === 'casa' ? 'casa' : 'gimnasio', n: busy ? 4 : 2, busy })
+      .map(o => ({ id: o.id, n: o.n, eqn: X.EQ[o.eq], sets: cur.sets || o.sets, rng: cur.rng || o.rng, uni: o.uni, bw: o.bw, same: o.pat === orig.pat, w: X.suggestWeight(o, { ref, bw, level: lvl, sex })?.w ?? null }));
+    const done = S.doneEx[iso] || {}, i = cards.findIndex(c => c.id === cur.id), later = cards.slice(i + 1).find(c => !done[c.id]);
+    S.modal = { type: 'swap', id: orig.id, name: orig.n, opts, cur: !!cur.swapFrom, busy, logged, eqn: X.EQ[cur.eq] || 'la máquina', later: later ? later.n : '' };
+  },
+  /** v35: máquina ocupada → hacer este ejercicio justo después del siguiente pendiente (solo hoy; el orden del plan no cambia). */
+  exlater() {
+    const iso = S.routineDate, id = S.modal?.id, list = [...routineExercisesForDate(iso)], done = S.doneEx[iso] || {}, sw = S.swapsBy[iso] || {};
+    const i = list.findIndex(r => exByName(r)?.id === id); if (i < 0) return;
+    let j = -1; for (let k = i + 1; k < list.length; k++) { const e = exByName(list[k]); if (e && !done[sw[e.id]?.to || e.id]) { j = k; break; } }
+    if (j < 0) return toast('Es tu último ejercicio pendiente: usa una alternativa o espera a que se libere');
+    const nextName = exById(sw[exByName(list[j]).id]?.to || exByName(list[j]).id)?.n || clean(list[j]);
+    const [it] = list.splice(i, 1); list.splice(j, 0, it); S.routineEdits[iso] = list; S.customDay[iso] = true; store.set('routineEdits', S.routineEdits); store.set('customDay', S.customDay);
+    S.modal = null; S.open = cardsFor(iso).find(c => !done[c.id])?.id || null;
+    toast(`⏳ ${exById(id)?.n || 'Ejercicio'} pasa después de ${nextName}: empieza ya con ${nextName}`);
   },
   doswap(d) {
     const iso = S.routineDate, orig = S.modal.id, o = S.modal.opts.find(x => x.id === d.to), m = (S.swapsBy[iso] ||= {});
@@ -2080,7 +2140,7 @@ const ACT = {
   nutriplan() { if (!N.ready(S.nutritionPreferences, !!S.target)) return; if (!S.foodsOk) { S.modal = { type: 'foods' }; return; } S.nutritionSectionTab = 'plan'; toast('✅ Plan nutricional listo'); if (S.target && S.pdfWeek !== mondayOf(today())) ACT.pdfweek({ off: '0' }); },
   menuday(d) { S.menuDay = +d.i || 0; },
   dietnew() { if (dietLockActive()) return; S.dietLock = null; S.target = null; S.profile = null; store.set('dietLock', null); persist('profile', 'target'); },
-  menuregen() { S.menuSeed++; store.set('menuSeed', S.menuSeed); },
+  menuregen() { propose('menu', ['menuSeed'], () => { S.menuSeed = (S.menuSeed || 0) + 1; }); }, // v35: ver la variante antes de cambiar menú y compras
   batchsel(d) { S.batchIdx = +d.i || 0; },
   cookdays(d) { S.cookDays = +d.n || 0; store.set('cookDays', S.cookDays); S.batchIdx = 0; },
   menuweek(d) { S.menuWeek = Math.max(0, Math.min(3, (S.menuWeek || 0) + (+d.n || 0))); },
@@ -2147,14 +2207,16 @@ const ACT = {
     if (!(kg > 30 && h > 120 && age > 13)) return alert('Completa peso, altura y edad');
     const goal = $('#pf-g').value; if (!DIET[goal]) return alert('Elige tu objetivo: definición, volumen o mantenimiento');
     if (dietLockActive() && S.dietLock.goal !== goal) return alert(`🔒 Tu dieta es ${DIET[S.dietLock.goal].n} hasta el ${fmtLong(S.dietLock.until)}. No se puede cambiar antes.`);
-    S.profile = { h, age, sex: $('#pf-s').value, goal }; if (!dietLockActive()) { S.dietLock = makeDietLock(goal); store.set('dietLock', S.dietLock); }
-    S.target = E.initial({ kg, ...S.profile }); S.weights = [{ d: today(), kg }];
-    persist('profile', 'target', 'weights'); saveBody(S.user.id, { weight: kg });
+    const sex = $('#pf-s').value, act = $('#pf-act')?.value || S.trainingPreferences.act || 'ligero';
+    propose('diet', [...DIET_KEYS, 'trainingPreferences'], () => { // v35: primero se ve el cálculo (basal × actividad, ritmo esperado); se guarda al confirmar
+      S.trainingPreferences.act = act; S.profile = { h, age, sex, goal }; if (!dietLockActive()) S.dietLock = makeDietLock(goal);
+      S.target = E.initial({ kg, ...S.profile, ...energyCtx() }); S.weights = S.weights.filter(w => w.d !== today()).concat({ d: today(), kg }); },
+    { sig: DIET_KEYS });
   },
   async weight() { // auditoría: recalcula objetivos de la semana siguiente con la tendencia real
     const xb = totalXp(), kg = val('wt'); if (!(kg > 30 && kg < 300)) return alert('Peso inválido');
     S.weights = S.weights.filter(w => w.d !== today()).concat({ d: today(), kg }); saveBody(S.user.id, { weight: kg });
-    const a = E.audit({ weights: S.weights, target: S.target, goal: S.profile.goal, raveDates: S.raveDates });
+    const a = E.audit({ weights: S.weights, target: S.target, goal: S.profile.goal, raveDates: S.raveDates, h: S.profile.h });
     S.target = a.target; S.note = a.note; persist('weights', 'target'); xpToast(xb);
     coach('audit', { goal: S.profile.goal, target: S.target, resultado: a.note, pesos: S.weights.slice(-8) });
   },
@@ -2208,7 +2270,7 @@ function parseTrainingRequest(text) {
   let split = '';
   if (/\bhibrid|ppl\s*(?:\+|y|mas)\s*(?:torso|upper)|\bpplul\b/.test(t)) split = 'PPL + Torso/Pierna';
   else if (/\barnold\b|pecho\s*(?:\/|y|con|[-])\s*espalda/.test(t)) split = 'Arnold';
-  else if (/\btorso\s*(?:\/|y|[-])\s*pierna|\bupper\s*\/\s*lower\b|\btren superior\b|\btren inferior\b/.test(t)) split = 'Torso/Pierna';
+  else if (/\btorso\s*(?:\/|y|[-]|,)?\s*pierna|\bupper\s*\/\s*lower\b|\btren superior\b|\btren inferior\b/.test(t)) split = 'Torso/Pierna';
   else if (/\bppl\b|\bpush\b|\bpull\b|\blegs\b|\bempuje\b|\btraccion\b/.test(t)) split = 'Push/Pull/Legs';
   else if (/full\s*body|cuerpo completo|cuerpo entero/.test(t)) split = 'Full Body';
   const lwx = parseLastWorkout(t), named = parseWeekdays(t, lwx.wd), useNamed = named.length >= 2 && !restMatch;
@@ -2291,8 +2353,37 @@ function musclesForSession(name) {
 /** Último día que se entrenó cada músculo (por los registros), opcionalmente solo antes de una fecha. */
 const lastTrained = before => { const last = {}; for (const [id, rows] of Object.entries(S.logs)) { const e = exById(id), k = e?.k || MAP[e?.m]; if (!k) continue;
   for (const r of rows) if (r.t !== 'w' && (!before || r.d < before) && (!last[k] || r.d > last[k])) last[k] = r.d; } return last; };
+/* ---------- v35: rutina ajustada al usuario (volumen semanal por músculo, reps por objetivo y tiempo disponible) ---------- */
+/** Minutos disponibles por sesión según lo que dijo el usuario («60 min», «1 hora», «1.5 horas»). Sin dato: 75. */
+const durationMin = () => { const t = String(S.trainingPreferences?.duration || '').toLowerCase().replace(',', '.'), n = parseFloat(t);
+  return !(n > 0) ? 75 : /hora|\bh\b/.test(t) && n < 5 ? Math.round(n * 60) : Math.round(n); };
+/** Veces por semana que se entrena cada músculo según el plan: sesiones/semana × proporción de sesiones del ciclo que lo trabajan. */
+function weeklyFreq() {
+  const sch = S.trainingSchedule || {}, plan = S.trainingPlan || [], n = plan.length || 1, wk = sch.workDays || n;
+  const spw = sch.cycle ? 7 * wk / (wk + (sch.restDays || 0)) : (sch.named && sch.weekdays?.length) || sch.days || n, f = {};
+  plan.forEach(s => (s.m || musclesForSession(s.day)).forEach(k => { f[k] = (f[k] || 0) + spw / n; }));
+  return f;
+}
+/** Ejercicios por músculo en una sesión: la regla de siempre (1 si es principiante o la sesión dura ≤45 min, si no 2),
+ *  pero si el músculo se entrena ≤1 vez por semana y con 1 ejercicio no llega a su volumen, se pone el 2.º (si hay tiempo). */
+const exPerMuscle = (k, freq) => { const lvl = S.trainingPreferences.level, dur = durationMin(), base = lvl === 'principiante' || dur <= 45 ? 1 : 2;
+  return base === 1 && dur > 45 && E.volumeAim(k, lvl || 'intermedio', goalKey()) / Math.max(1, freq[k] || 1) > 4 ? 2 : base; };
+/** Rango de reps por objetivo: en fuerza el compuesto principal de cada músculo va pesado (3-6 o 5-8); el resto conserva el del catálogo. */
+const goalRng = (e, first) => goalKey() === 'fuerza' && e.role === 'c' && first ? (e.rest === 'H' ? '3-6' : '5-8') : e.rng;
+/** Ajusta un día: series de cada ejercicio para que el músculo llegue a su volumen semanal (según nivel y objetivo) y recorte por tiempo. */
+function tuneDay(list, freq = {}) {
+  const goal = goalKey(), lvl = S.trainingPreferences.level || 'intermedio';
+  const exs = list.map(raw => { const e = exByName(raw); return e ? { ...e, raw } : { raw }; }), byK = {};
+  exs.forEach(e => { if (e.k) (byK[e.k] ||= []).push(e); });
+  for (const [k, arr] of Object.entries(byK)) {
+    const ss = E.splitSets(E.volumeAim(k, lvl, goal) / Math.max(1, freq[k] || 1), arr.length, 2, 4);
+    arr.forEach((e, i) => { e.sets = ss[i]; e.rng = goalRng(e, i === 0); });
+  }
+  const fit = X.fitSession(exs.filter(e => e.k), durationMin(), { goal }), kept = new Map(fit.exs.map(e => [e.id, e]));
+  return { list: exs.filter(e => !e.k || kept.has(e.id)).map(e => (e.k ? `${e.n} ${kept.get(e.id).sets}×${e.rng}` : e.raw)), min: fit.min, cut: fit.cut, dropped: fit.dropped };
+}
 function applyPlanToCalendar(from = -14) {
-  const level = S.trainingPreferences.level, dur = parseInt(S.trainingPreferences.duration) || 0, perMuscle = level === 'principiante' || (dur && dur <= 45) ? 1 : 2; // sesiones cortas: 1 ejercicio por músculo
+  const freq = weeklyFreq();
   const hasLogs = iso => Object.values(S.logs).some(l => l.some(x => x.d === iso));
   const last = lastTrained(); S.recNotes = {}; const weekSeen = {}; // ejercicios ya usados en cada semana (para no repetirlos en otro día)
   for (let i = from; i < (S.planLock?.weeks ? S.planLock.weeks * 7 : 28); i++) {
@@ -2318,13 +2409,15 @@ function applyPlanToCalendar(from = -14) {
       const dow = (new Date(iso + 'T12:00:00').getDay() + 6) % 7; let occ = 0; // la misma sesión repetida en la semana (p. ej. Push A el miércoles y el domingo) usa OTRA variante de ejercicios
       for (let j = dow; j > 0; j--) { const s2 = routineSessionForDate(shiftIsoDate(iso, -j)); if (s2 && s2.day === ses.day) occ++; }
       const variantOf = k => variantOf0(k) + occ * totalK(k);
-      const raw = strategicOrder(ks).flatMap(k => { const b = pickFor(k, perMuscle, variantOf(k)); if (k === 'hombros' && perMuscle >= 2) { const r = X.pickRear({ ...exOpts(), avoid: [...exOpts().avoid, ...b.map(x => exByName(x)?.n).filter(Boolean)], variant: variantOf(k) }); if (r && !b.some(x => exKey(x) === exKey(r))) b.push(r); } return b; }); // deltoide posterior: con el empuje
+      const raw = strategicOrder(ks).flatMap(k => { const b = pickFor(k, exPerMuscle(k, freq), variantOf(k)); if (k === 'hombros' && exPerMuscle(k, freq) >= 2) { const r = X.pickRear({ ...exOpts(), avoid: [...exOpts().avoid, ...b.map(x => exByName(x)?.n).filter(Boolean)], variant: variantOf(k) }); if (r && !b.some(x => exKey(x) === exKey(r))) b.push(r); } return b; }); // deltoide posterior: con el empuje
       const rawU = uniqNames(raw);
       // Garantía final: ningún ejercicio se repite en el mismo día ni en otro día de la misma semana; si choca, se cambia por una alternativa real del mismo músculo.
       const seenW = (weekSeen[shiftIsoDate(iso, -dow)] ||= new Set()), mine = new Set(), eo = exOpts(), bad = avoidList();
       S.routineEdits[iso] = rawU.map(b => { const e = exByName(b); if (!e) return b; if (!seenW.has(e.id) && !mine.has(e.id)) { mine.add(e.id); return b; }
         const alt = X.swapOptions(e, { exclude: [...seenW, ...mine], equip: eo.equip, place: eo.place, n: 8 }).find(c => !bad.includes(c.n)); if (!alt) return null; mine.add(alt.id); return `${alt.n} ${alt.sets}×${alt.rng}`; }).filter(Boolean);
       mine.forEach(id => seenW.add(id));
+      const tuned = tuneDay(S.routineEdits[iso], freq); S.routineEdits[iso] = tuned.list; // v35: volumen semanal + reps por objetivo + tiempo
+      if (tuned.cut || tuned.dropped.length) (S.recNotes[iso] ||= {}).fit = { min: tuned.min, cut: tuned.cut, dropped: tuned.dropped };
     } else { delete S.dayMuscles[iso]; delete S.routineEdits[iso]; S.dayRest[iso] = true; }
   }
   ['dayMuscles', 'routineEdits', 'dayRest', 'doneEx', 'recNotes'].forEach(k => store.set(k, S[k]));
@@ -2400,7 +2493,7 @@ function coachReply(text, request = parseTrainingRequest(text)) {
       : `${request.days} días por semana · ${request.split}`;
     const details = S.trainingPlan.map(day => `${day.day} (${day.focus}):\n• ${day.blocks.join('\n• ')}`).join('\n\n');
     const profile = [request.goal && `objetivo ${request.goal}`, request.level && `nivel ${request.level}`].filter(Boolean).join(' · ');
-    return `Entendido. Ya que entrenas con este esquema de ${cadence}${profile ? ` (${profile})` : ''}, reestructuro tu rutina de la siguiente manera:\n\n${details}\n\nActualicé tu plan y llené el calendario con las semanas de tu plan con ejercicios por músculo${S.trainingPreferences.level === 'principiante' ? ' (1 ejercicio por músculo al empezar, para que construyas técnica)' : ''}.${S.trainingPreferences.injuries && S.trainingPreferences.injuries !== 'ninguna' ? ' Anoté tu molestia: si un ejercicio la agrava, usa Smart Swap para cambiarlo.' : ''}`;
+    return `Entendido. Ya que entrenas con este esquema de ${cadence}${profile ? ` (${profile})` : ''}, te propongo esta rutina:\n\n${details}\n\nAl confirmar actualizo tu plan y lleno el calendario de todo el bloque con ejercicios por músculo, series ajustadas a tu volumen semanal y a tu tiempo${S.trainingPreferences.level === 'principiante' ? ' (1 ejercicio por músculo al empezar, para que construyas técnica)' : ''}.${S.trainingPreferences.injuries && S.trainingPreferences.injuries !== 'ninguna' ? ' Anoté tu molestia: si un ejercicio la agrava, usa Smart Swap para cambiarlo.' : ''}`;
   }
   if (!S.trainingConfigured) {
     const p = S.trainingPreferences;
@@ -2417,6 +2510,12 @@ function coachReply(text, request = parseTrainingRequest(text)) {
   return `Tengo registrado tu esquema de ${schedule}. Dime cuántos días quieres entrenar o qué división prefieres (PPL o Torso/Pierna) y actualizaré el plan y el calendario con ese cambio.`;
 }
 
+/** v35: entrenador local (sin IA o si la IA falla). Las preguntas de la entrevista se guardan directo; un plan nuevo queda como propuesta. */
+function coachLocalStaged(text) {
+  const P = propose('routine', ROUTINE_KEYS, () => { coachLocal(text, true).catch(console.error); }, { sig: ['trainingPlan', 'trainingSchedule', 'planLock'] });
+  if (P) { const last = S.coachChat.at(-1); if (last?.role === 'assistant') last.text += '\n\n👉 Aún no apliqué nada: revisa la propuesta y toca «Confirmar» para generarla en tu calendario, o «Descartar» para dejar todo como está.'; store.set('coachChat', S.coachChat); }
+  render();
+}
 async function coachLocal(text, noAI = false) {
   const normalized = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const goal = /fuerza|potencia/.test(normalized) ? 'fuerza' : /definicion|\bcut\b|cutting|bajar grasa|perder grasa|quemar grasa|secar|perder peso|bajar de peso/.test(normalized) ? 'definición' : /hipertrof|masa|musculo|\bbulk|(?:fase|etapa|ciclo)\s+de\s+volumen|(?:hacer|hago|quiero|en)\s+volumen|subir de peso|aumentar peso/.test(normalized) ? 'hipertrofia' : '';
@@ -2576,6 +2675,148 @@ function applyRoutineCommand(pl) {
   applyPlanToCalendar();
   return startNote;
 }
+/* ---------- v35: CONFIRMACIÓN antes de generar rutina o dieta ----------
+   Cada generación se ensaya sobre el estado real (stage), se guarda el resultado como PROPUESTA con su vista previa y se deshace.
+   Nada se guarda, bloquea ni sincroniza hasta que el usuario toca «Confirmar»: la vista previa es exactamente lo que se aplicará. */
+const ROUTINE_KEYS = ['trainingPreferences', 'trainingPlan', 'trainingSchedule', 'trainingConfigured', 'trainingOnboarded', 'planLock', 'coachPending', 'dayMuscles', 'routineEdits', 'dayRest', 'doneEx', 'recNotes', 'manualRest', 'manualTrain', 'customDay', 'comfortUntil', 'onboarded', 'showRoutine'];
+const DIET_KEYS = ['profile', 'target', 'weights', 'dietLock'];
+const DAY_KEYS = ['routineEdits', 'dayMuscles', 'dayRest', 'doneEx', 'customDay'];
+let STAGING = false;
+const snapKeys = keys => Object.fromEntries(keys.map(k => [k, S[k] === undefined ? undefined : structuredClone(S[k])]));
+/** Ejecuta run() sin guardar en disco las claves indicadas; devuelve el antes/después. El estado queda en «después» hasta llamar a restore(). */
+function stage(keys, run) {
+  const before = snapKeys(keys), set0 = store.set, skip = new Set(keys); let out;
+  store.set = (k, v) => { if (!skip.has(k)) set0(k, v); }; STAGING = true;
+  try { out = run(); } catch (e) { Object.assign(S, structuredClone(before)); syncMech(); throw e; } finally { store.set = set0; STAGING = false; }
+  return { before, after: snapKeys(keys), out, restore: () => { Object.assign(S, structuredClone(before)); syncMech(); } };
+}
+const syncMech = () => X.setMech(S.trainingPreferences?.mech || {}); // preferencias mecánicas viven también en exdb
+/** Asistente → plan + dieta (solo mutaciones; se ensaya dentro de propose y se aplica al confirmar). */
+function wzApply(d) {
+  const sc = WZ_DAYS[d.sched], days = sc.days, split = d.split || 'Push/Pull/Legs', cycle = !!sc.cycle, restDays = cycle ? sc.rest : 7 - days;
+  const wd = days === 3 ? [1, 3, 5] : days === 4 ? [1, 2, 4, 6] : days === 5 ? [1, 2, 3, 5, 6] : [1, 2, 3, 4, 5, 6];
+  const schedule = { days, split, cycle, workDays: days, restDays, startDate: today(), named: false, weekdays: wd };
+  Object.assign(S.trainingPreferences, { goal: d.goal, level: d.level, place: d.place, duration: d.duration + ' min', equip: d.equip, injuries: d.inj.includes('ninguna') ? 'ninguna' : d.inj.join(', '), phaseDiet: d.diet, bodyKg: d.kg, heightCm: d.h, age: d.age, sex: d.sex, act: d.act || 'ligero', mech: { ...(d.mech || {}) } }); X.setMech(S.trainingPreferences.mech);
+  S.trainingSchedule = schedule; const request = { days, split, cycle, restDays, schedule, goal: d.goal, level: d.level, lw: { none: true } };
+  S.trainingPlan = buildTrainingPlan('', request); Object.assign(S, { trainingConfigured: true, trainingOnboarded: true, showRoutine: false, coachPending: null, customDay: {} });
+  S.planLock = makeLock(); S.profile = { h: d.h, age: d.age, sex: d.sex, goal: d.diet }; S.dietLock = makeDietLock(d.diet);
+  S.target = E.initial({ kg: d.kg, ...S.profile, days: cycle ? Math.round(days * 7 / (days + restDays)) : days, act: d.act || 'ligero', level: d.level }); S.weights = [{ d: today(), kg: d.kg }];
+  S.comfortUntil = dAdd(6); S.onboarded = true;
+  applyPlanToCalendar();
+}
+const PTITLE = { wizard: 'Tu plan completo', routine: 'Tu nueva rutina', day: 'Rutina del día', diet: 'Tus calorías y macros', foods: 'Tu plan nutricional', menu: 'Nueva variante del menú' };
+/** Genera una propuesta. sig = claves cuyo cambio exige confirmación (si solo cambian otras, p. ej. pasos de la entrevista, se guardan directo). */
+function propose(kind, keys, run, { sig = keys, ...extra } = {}) {
+  const st = stage(keys, run), diff = k => JSON.stringify(st.before[k]) !== JSON.stringify(st.after[k]);
+  if (!sig.some(diff)) { keys.forEach(k => store.set(k, S[k])); return null; }
+  let preview; try { preview = buildPreview(kind, keys); } catch (e) { console.error(e); preview = { kind }; }
+  st.restore();
+  const ch = keys.filter(diff); // solo lo que la propuesta cambia: lo demás que registres mientras decides (series hechas, etc.) no se pisa
+  S.proposal = { kind, keys: ch, after: Object.fromEntries(ch.map(k => [k, st.after[k]])), before: { weights: st.before.weights }, preview, day: today(), ...extra };
+  store.set('proposal', S.proposal); S.modal = { type: 'proposal' };
+  return S.proposal;
+}
+const AFTER_COMMIT = {
+  wizard: P => { const sc = S.trainingSchedule; saveBody(S.user.id, { weight: P.kg }); store.set('wzDraft', {}); store.set('comfortSeen', true); S.wz = { step: 1, d: {} }; S.screen = 'app'; S.view = 'train'; S.trainingSectionTab = 'routine'; S.routineDate = firstTrainDay() || today();
+    S.coachChat = [{ role: 'assistant', text: `✅ Plan confirmado: ${sc.days} días${sc.cycle ? ` + ${sc.restDays} de descanso (ciclo)` : ' por semana'} · ${sc.split} · ${S.trainingPreferences.goal} · ${S.trainingPreferences.place}. Tus calorías: ${S.target.kcal} kcal (P ${S.target.p} · C ${S.target.c} · G ${S.target.f}). Tienes 7 días para cambiar ejercicios por otros más cómodos en 🛠️.` }]; store.set('coachChat', S.coachChat);
+    toast('⚡ Plan confirmado · ¡a entrenar!'); },
+  routine: () => { S.coachChat.push({ role: 'assistant', text: `✅ Rutina confirmada y bloqueada hasta el ${fmtLong(S.planLock.until)}. Ya está en tu calendario.` }); store.set('coachChat', S.coachChat);
+    S.view = 'train'; S.trainingSectionTab = 'routine'; S.routineDate = firstTrainDay() || today(); toast('✅ Rutina aplicada a tu calendario'); },
+  day: () => { S.open = exByName(routineExercisesForDate(S.routineDate)[0] || '')?.id || null; toast('✅ Rutina del día generada'); },
+  diet: P => { const w = S.weights.at(-1); if (w && JSON.stringify(w) !== JSON.stringify(P.before?.weights?.at(-1))) saveBody(S.user.id, { weight: w.kg });
+    S.nutritionChat.push({ role: 'assistant', text: `✅ Confirmado: ${S.target.kcal} kcal · P ${S.target.p} · C ${S.target.c} · G ${S.target.f}.` }); store.set('nutritionChat', S.nutritionChat); toast('✅ Calorías y macros aplicados'); },
+  foods: () => { S.nutritionSectionTab = 'plan'; toast('✅ Plan nutricional listo'); if (S.target && S.pdfWeek !== mondayOf(today())) ACT.pdfweek({ off: '0' }); },
+  menu: () => toast('✅ Nueva variante aplicada al menú y las compras'),
+};
+function commitProposal() {
+  const P = S.proposal; if (!P) return;
+  Object.assign(S, structuredClone(P.after)); P.keys.forEach(k => store.set(k, S[k])); syncMech();
+  S.proposal = null; store.set('proposal', null); S.modal = null;
+  if (P.keys.includes('planLock') && P.day !== today() && S.trainingConfigured) applyPlanToCalendar(0); // propuesta de otro día: se recalcula con lo registrado desde entonces
+  AFTER_COMMIT[P.kind]?.(P);
+}
+function discardProposal() {
+  const P = S.proposal; if (!P) return; S.proposal = null; store.set('proposal', null); S.modal = null;
+  if (P.kind === 'routine') { S.coachChat.push({ role: 'assistant', text: 'Listo, descarté esa propuesta y tu plan sigue igual. Dime qué cambiarías (días, división, ejercicios, tiempo o molestias) y te armo otra.' }); store.set('coachChat', S.coachChat); }
+  if (P.kind === 'diet') { S.nutritionChat.push({ role: 'assistant', text: 'Descarté esa propuesta: tus calorías siguen igual. Dime qué ajustarías.' }); store.set('nutritionChat', S.nutritionChat); }
+  toast('Propuesta descartada: no cambié nada');
+}
+const firstTrainDay = (from = today(), span = 14) => { for (let i = 0; i < span; i++) { const iso = shiftIsoDate(from, i); if (!S.dayRest[iso] && routineExercisesForDate(iso).length) return iso; } return null; };
+/* ---------- Vista previa (se calcula con el estado «después», antes de deshacerlo) ---------- */
+function buildPreview(kind, keys) {
+  const pv = { kind };
+  if (kind === 'day') pv.routine = routinePreview(S.routineDate, 1);
+  else if (keys.includes('trainingPlan') && S.trainingConfigured) pv.routine = routinePreview(firstTrainDay() || today(), 7);
+  if (keys.includes('target') && S.target && S.profile) pv.diet = dietPreview();
+  if ((kind === 'foods' || kind === 'menu') && S.target) pv.menu = menuPreview(false);
+  return pv;
+}
+function routinePreview(start, span) {
+  const tp = S.trainingPreferences, sch = S.trainingSchedule || {}, goal = goalKey(), lvl = tp.level || 'intermedio', budgetMin = durationMin(), DN = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const days = Array.from({ length: span }, (_, i) => shiftIsoDate(start, i)).map(iso => {
+    const cards = S.dayRest[iso] ? [] : cardsFor(iso), ses = routineSessionForDate(iso), d = new Date(iso + 'T12:00:00');
+    return { iso, lab: `${DN[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`, name: cards.length ? (ses?.day?.replace(/^Día \d+ · /, '') || 'Sesión personalizada') : 'Descanso',
+      ex: cards.map(c => ({ n: c.n, sets: c.sets || 3, rng: c.rng, k: c.k, eq: X.EQ[c.eq] || '' })), min: cards.length ? X.sessionMinutes(cards, { goal }) : 0, rec: S.recNotes[iso] || null };
+  });
+  const vol = {}, fq = {};
+  days.forEach(d => { d.ex.forEach(e => { vol[e.k] = (vol[e.k] || 0) + e.sets; }); new Set(d.ex.map(e => e.k)).forEach(k => { fq[k] = (fq[k] || 0) + 1; }); });
+  const rows = ORDER.filter(k => vol[k]).map(k => { const aim = E.volumeAim(k, lvl, goal); return { k, n: MUSCLES[k].n, sets: vol[k], aim, fq: fq[k], st: vol[k] < 0.75 * aim ? 'low' : vol[k] > MUSCLES[k].mrv ? 'high' : 'ok' }; });
+  const tips = [];
+  if (span > 1) {
+    const low = rows.filter(r => r.st === 'low');
+    if (low.length) tips.push(`📉 Volumen bajo en ${low.map(r => r.n).join(', ')}: con este esquema se entrenan ${low.some(r => r.fq <= 1) ? '1 vez' : 'pocas veces'} por semana. Para crecer más rápido: ${sch.days <= 3 && !sch.cycle ? 'Full Body o Torso/Pierna con 3-4 días' : 'sube 1 día o usa una división con frecuencia 2'}.`);
+    if (days.some(d => d.min > budgetMin + 5)) tips.push(`⏱ Algunas sesiones pasan de tus ${budgetMin} min aun con el mínimo de series: considera más días cortos.`);
+    if (days.some(d => d.rec?.warn)) tips.push('🛡️ Tu esquema de días seguidos repite músculos sin 48-72 h de recuperación: añade un descanso entre sesiones.');
+    if (days.some(d => d.rec?.fit)) tips.push(`✂️ Ajusté series para que cada sesión quepa en tus ${budgetMin} min.`);
+  }
+  const L = S.planLock;
+  return { split: sch.split, days: sch.days, cycle: !!sch.cycle, work: sch.workDays, rest: sch.restDays, goal, level: lvl, place: tp.place || 'gimnasio', budget: budgetMin,
+    lock: L ? { weeks: L.weeks, until: L.until } : null, rir: E.rirText(E.rirPlan(L?.weeks || S.meso?.weeks || 8, lvl)), sessions: days, vol: rows, tips,
+    rest: `${X.fmtRest(X.restBase('H', goal))} en básicos pesados · ${X.fmtRest(X.restBase('S', goal))} en aislamientos (se ajusta a cada serie según reps, RIR, nivel${+tp.age >= 45 ? ' y edad' : ''})` };
+}
+function dietPreview() {
+  const P = S.profile, kg = S.weights.at(-1)?.kg || P.kg || 70, tp = S.trainingPreferences, t = S.target;
+  const e = E.energy({ kg, ...P, ...energyCtx() });
+  const rate = { cut: `perder ~${(kg * 0.005).toFixed(1)}-${(kg * 0.0075).toFixed(1)} kg/semana`, maint: 'mantener tu peso estable', bulk: `ganar ~${(kg * 0.0025).toFixed(2)} kg/semana` }[P.goal];
+  return { kg, goal: P.goal, goalN: DIET[P.goal]?.n || P.goal, bmr: e.bmr, factor: e.factor, tdee: e.tdee, kcal: t.kcal, p: t.p, c: t.c, f: t.f, pkg: (t.p / kg).toFixed(1), rate,
+    lock: S.dietLock ? { weeks: S.dietLock.weeks, until: S.dietLock.until } : null, floored: e.floored };
+}
+function menuPreview(light) {
+  const t = nutritionTarget(), wk = currentMenu(0), idx = (new Date().getDay() + 6) % 7, acc = N.menuAccuracy(wk, t);
+  return { t, today: light ? [] : (wk.days[idx] || []).map(m => ({ slot: m.slot, time: m.time ? fmtHour(m.time) : '', name: m.name, k: m.k, p: m.p })),
+    acc: acc && { kcal: Math.round(acc.kcal * 100), p: Math.round(acc.p * 100) }, notes: wk.notes.filter(n => n.startsWith('⚠️')), shop: light ? 0 : N.groceries(wk).length };
+}
+const PGOAL = { cut: 'Definición', maint: 'Mantenimiento', bulk: 'Volumen' };
+function proposalSheet() {
+  const P = S.proposal; if (!P) return '';
+  const v = P.preview || {}, R = v.routine, D = v.diet, M = v.menu, DNw = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const routine = !R ? '' : `<div class="pp-sec"><div class="pp-h">🏋️ ${P.kind === 'day' ? 'Ejercicios del día' : 'Entrenamiento'}</div>
+    ${P.kind === 'day' ? '' : `<div class="pp-facts"><span>${esc(R.split || '')}</span><span>${R.cycle ? `${R.work} entreno + ${R.rest} descanso` : `${R.days} días/sem`}</span><span>${esc(R.goal)}</span><span>${esc(R.level)}</span><span>⏱ ${R.budget} min</span>${R.lock ? `<span>🔒 ${R.lock.weeks} sem · hasta ${esc(fmtLong(R.lock.until))}</span>` : ''}</div>`}
+    <div class="pp-days">${R.sessions.map(d => d.ex.length ? `<details class="pp-day" ${P.kind === 'day' ? 'open' : ''}><summary><b>${esc(d.lab)}</b><span>${esc(d.name)}</span><em>~${d.min} min</em></summary>
+      <ol>${d.ex.map(e => `<li><span>${esc(e.n)}</span><b>${e.sets}×${esc(e.rng)}</b></li>`).join('')}</ol></details>` : `<div class="pp-day rest"><b>${esc(d.lab)}</b><span>😴 Descanso</span></div>`).join('')}</div>
+    ${R.vol.length && P.kind !== 'day' ? `<div class="pp-h2">Series por semana y músculo <small>(objetivo según tu nivel)</small></div>${R.vol.map(r => `<div class="pp-vol ${r.st}"><span>${esc(r.n)}</span><div class="mrv"><i style="width:${Math.min(100, r.sets / Math.max(r.aim, 1) * 80)}%"></i><u style="left:80%"></u></div><b>${r.sets}<small>/${r.aim}</small></b></div>`).join('')}` : ''}
+    <div class="pp-note">⏲️ Descansos: ${esc(R.rest)}.</div>
+    ${P.kind === 'day' ? '' : `<div class="pp-note">📈 Progresión del bloque: ${esc(R.rir)}. Subes carga cuando llegas al techo del rango de reps.</div>`}
+    ${R.tips.map(t => `<div class="pp-tip">${esc(t)}</div>`).join('')}</div>`;
+  const diet = !D ? '' : `<div class="pp-sec"><div class="pp-h">🍽️ Nutrición · ${esc(D.goalN)}</div>
+    <div class="pp-macros"><div><b>${D.kcal}</b><span>kcal</span></div><div><b>${D.p}</b><span>prot (${D.pkg} g/kg)</span></div><div><b>${D.c}</b><span>carbos</span></div><div><b>${D.f}</b><span>grasa</span></div></div>
+    <div class="pp-note">Metabolismo basal ${D.bmr} kcal × actividad ${D.factor} = gasto ${D.tdee} kcal/día. Meta: ${esc(D.rate)}.${D.floored ? ' Subí las kcal al mínimo seguro (nunca por debajo de tu basal).' : ''}</div>
+    ${D.lock ? `<div class="pp-note">🔒 La fase queda fija ${D.lock.weeks} semanas (hasta el ${esc(fmtLong(D.lock.until))}); las kcal se ajustan solas cada semana con tu peso real.</div>` : ''}</div>`;
+  const menu = !M ? '' : `<div class="pp-sec"><div class="pp-h">🥗 Menú</div>
+    ${M.today.length ? `<div class="pp-h2">Así comes hoy</div>${M.today.map(m => `<div class="pp-meal"><span>${esc(m.slot)}${m.time ? ' · ' + esc(m.time) : ''}</span><b>${esc(m.name)}</b><em>${m.k} kcal · P ${m.p}</em></div>`).join('')}` : ''}
+    ${M.acc ? `<div class="pp-note">🎯 Precisión de la semana frente a tu meta (${M.t.kcal} kcal · P ${M.t.p} g): calorías ±${M.acc.kcal} % · proteína ±${M.acc.p} % de media.${M.shop ? ` Lista de compras: ${M.shop} productos.` : ''}</div>` : ''}
+    ${M.notes.map(n => `<div class="pp-tip">${esc(n)}</div>`).join('')}</div>`;
+  const editTxt = P.kind === 'wizard' ? '✏️ Cambiar respuestas' : P.kind === 'diet' ? '✏️ Ajustar en el chat' : P.kind === 'routine' ? '✏️ Pedir cambios' : '✏️ Revisar después';
+  return `<div class="sheet"><div class="pp"><div class="text-xs text-zinc-500 uppercase tracking">Revisa antes de generar · nada se aplica sin tu confirmación</div>
+    <div class="font-black text-xl neon">${esc(PTITLE[P.kind] || 'Propuesta')}</div>
+    ${routine}${diet}${menu}
+    <div class="pp-actions"><button class="btn fill" data-act="propok">✅ Confirmar y ${P.kind === 'menu' ? 'aplicar' : 'generar'}</button>
+    <div class="flex gap-2"><button class="btn ghost flex-1" data-act="propedit">${editTxt}</button><button class="btn ghost flex-1" data-act="propno">✖ Descartar</button></div></div></div></div>`;
+}
+/** Aviso persistente si cerraste la ventana sin decidir. */
+const proposalBanner = (...kinds) => { const P = S.proposal; if (!P || (kinds.length && !kinds.includes(P.kind)) || S.modal?.type === 'proposal') return '';
+  return `<div class="card on banner pp-banner"><div class="flex justify-between items-center gap-2"><div class="min-w-0 text-sm"><b>🕓 ${esc(PTITLE[P.kind] || 'Propuesta')} sin confirmar</b><div class="text-xs text-zinc-400">Aún no se aplicó nada. Revísala y confírmala o descártala.</div></div><button class="chip on !px-3 flex-none" data-act="propopen">Revisar</button></div></div>`; };
+
 const REVIEW_INTENT = t => /(revis|valid|corrig|arregl|ajust|audit|verific|chequ)/.test(t) && /(rutina|plan|calendario|hombro|descans|recuper|ejercicio|repet)/.test(t);
 async function sendCoachMessage(text) {
   const nrm = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -2583,7 +2824,7 @@ async function sendCoachMessage(text) {
     const r = reviewPlan(true); S.coachChat.push({ role: 'user', text }, { role: 'assistant', text: r.text }); S.coachChat = S.coachChat.slice(-60); store.set('coachChat', S.coachChat); S.note = r.text; store.set('note', r.text);
     if (!(AI_ON || CONFIG_OK)) return render(); text += ' (Ya apliqué la auditoría local; comenta y, si hace falta, ajusta con adjust_routine.)';
   }
-  if (!(AI_ON || CONFIG_OK)) return coachLocal(text, true); // sin IA: modo local por reglas
+  if (!(AI_ON || CONFIG_OK)) return coachLocalStaged(text); // sin IA: modo local por reglas (el plan nuevo queda como propuesta)
   if (S.coachBusy) return;
   S.coachChat.push({ role: 'user', text }, { role: 'assistant', text: '🤖 Pensando…' });
   S.coachChat = S.coachChat.slice(-60); store.set('coachChat', S.coachChat); S.coachBusy = true; render();
@@ -2600,12 +2841,13 @@ async function sendCoachMessage(text) {
     if (result.command === 'adjust_routine') { const t2 = applyAdjustments(result.payload); if (t2) out += '\n\n' + t2; }
     if (result.command === 'update_routine') {
       if (lock) out += '\n\n' + lockMsg();
-      else { const sn = applyRoutineCommand(result.payload);
-        out += sn ? '\n\n📋 TU RUTINA:\n\n' + planDetails() + '\n\n' + sn + '\n\n' + goalNote(S.planLock.goal) + '\n\n' + lockMsg(true) : '\n\n⚠️ No pude armar el plan con esos datos. Cuéntame de nuevo tus días y la división que prefieres.'; }
+      else { let txt = ''; // v35: el plan de la IA se ensaya y queda como PROPUESTA hasta que el usuario confirme
+        const P = propose('routine', ROUTINE_KEYS, () => { const sn = applyRoutineCommand(result.payload); if (sn) txt = '\n\n📋 TE PROPONGO ESTA RUTINA (aún no está aplicada):\n\n' + planDetails() + '\n\n' + sn + '\n\n' + goalNote(S.planLock.goal) + '\n\n' + lockMsg(true); }, { sig: ['trainingPlan', 'trainingSchedule', 'planLock'] });
+        out += !txt ? '\n\n⚠️ No pude armar el plan con esos datos. Cuéntame de nuevo tus días y la división que prefieres.' : txt + (P ? '\n\n👉 Revisa la propuesta (series por músculo, tiempo y descansos) y toca «Confirmar» para generarla en tu calendario, o «Descartar» para dejar tu plan como está.' : ''); }
     }
     S.coachChat[S.coachChat.length - 1] = { role: 'assistant', text: out }; S.note = out; store.set('note', out);
   } catch (e) { // la IA falló: modo local por reglas + aviso
-    S.coachChat.splice(-2); S.coachBusy = false; await coachLocal(text, true);
+    S.coachChat.splice(-2); S.coachBusy = false; coachLocalStaged(text);
     const last = S.coachChat[S.coachChat.length - 1]; if (last) last.text += '\n\n⚠️ La IA no respondió (' + (e.message || e) + '); usé el modo local. Toca «Reintentar» en la franja de arriba para reconectar.';
   }
   S.coachBusy = false; S.coachChat = S.coachChat.slice(-60); store.set('coachChat', S.coachChat); render();
@@ -2628,14 +2870,14 @@ function applyMacrosCommand(pl) {
     if (kg > 30 && kg < 300 && h > 120 && h < 230 && age > 13 && age < 100 && sex && goal) {
       let g = goal; if (dietLockActive() && S.dietLock.goal !== g) { g = S.dietLock.goal; notes.push(`🔒 Tu dieta sigue siendo ${DIET[g].n} hasta el ${fmtLong(S.dietLock.until)}.`); }
       S.profile = { h, age, sex, goal: g }; if (!dietLockActive()) { S.dietLock = makeDietLock(g); store.set('dietLock', S.dietLock); }
-      S.weights = S.weights.filter(w => w.d !== today()).concat({ d: today(), kg }); if (!S.target) S.target = E.initial({ kg, ...S.profile });
-      persist('profile', 'target', 'weights'); saveBody(S.user.id, { weight: kg });
+      S.weights = S.weights.filter(w => w.d !== today()).concat({ d: today(), kg }); if (!S.target) S.target = E.initial({ kg, ...S.profile, ...energyCtx() });
+      persist('profile', 'target', 'weights'); if (!STAGING) saveBody(S.user.id, { weight: kg }); // en propuesta: se sincroniza al confirmar
     } else notes.push('⚠️ No pude guardar tu perfil: me faltan datos válidos de peso, estatura, edad, sexo u objetivo.');
   }
   const tg = pl.target;
   if (tg && typeof tg === 'object') {
     if (!S.profile) notes.push('⚠️ Para guardar tus macros necesito antes tu peso, estatura, edad y sexo.');
-    else { const kg = S.weights.at(-1)?.kg || 70, base = E.initial({ kg, ...S.profile, goal: 'maint' }).kcal;
+    else { const kg = S.weights.at(-1)?.kg || 70, base = E.initial({ kg, ...S.profile, ...energyCtx(), goal: 'maint' }).kcal;
       const kcal = Math.round(Math.min(base * 1.25, Math.max(base * 0.75, +tg.kcal || S.target?.kcal || base))), asked = Math.round(+tg.kcal) || kcal;
       const p = Math.round(Math.min(3 * kg, Math.max(1.2 * kg, +tg.p || 2 * kg))), f = Math.round(Math.min(1.5 * kg, Math.max(0.5 * kg, +tg.f || 0.8 * kg)));
       S.target = { kcal, p, f, c: Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4)) }; persist('target');
@@ -2659,7 +2901,9 @@ async function nutritionAI(text, input) {
       goalGuide: S.trainingPreferences.goal && GOALS[S.trainingPreferences.goal] ? { goal: S.trainingPreferences.goal, nutri: GOALS[S.trainingPreferences.goal].nutri } : null,
       recentMessages: hist(S.nutritionChat) });
     reply = String(r.note || '').trim() || 'Listo.';
-    if (r.command === 'update_macros') { const n = applyMacrosCommand(r.payload); if (n) reply += '\n\n' + n; }
+    if (r.command === 'update_macros') { let n = ''; // v35: preferencias se guardan directo; perfil y macros quedan como propuesta hasta confirmar
+      const P = propose('diet', DIET_KEYS, () => { n = applyMacrosCommand(r.payload); }, { sig: ['profile', 'target', 'dietLock'] });
+      if (n) reply += '\n\n' + n; if (P) reply += '\n\n👉 Te dejé la propuesta de calorías y macros: revísala y toca «Confirmar» para aplicarla.'; }
   } catch (e) { // la IA falló: reglas locales + aviso
     const parsed = N.parse(text, S.nutritionPreferences); if (parsed.prefs.style) { S.style = parsed.prefs.style; store.set('style', S.style); }
     S.nutritionPreferences = { ...parsed.prefs, lastUpdate: text, updatedAt: new Date().toISOString() }; store.set('nutritionPreferences', S.nutritionPreferences);

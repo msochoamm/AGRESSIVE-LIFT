@@ -1,6 +1,6 @@
 // SW v34: la app se pide SIEMPRE a la red primero (así ves las actualizaciones al instante) y usa la caché solo sin conexión.
 // Este archivo debe quedarse en la raíz (junto a index.html): su carpeta define el alcance del service worker.
-const C = 'al-v34', ICON = 'assets/icon-192.png';
+const C = 'al-v35', ICON = 'assets/icon-192.png';
 const SHELL = ['./', 'index.html', 'manifest.json', 'css/styles.css',
   'js/app.js', 'js/engine.js', 'js/store.js', 'js/supabase.js', 'js/nutrition.js', 'js/pdf.js', 'js/exdb.js', 'js/session.js',
   'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png', 'assets/logo.png'];

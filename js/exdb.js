@@ -186,9 +186,11 @@ export function suggestWeight(ex, { ref, bw, level = 'intermedio', sex = 'm' } =
   return null;
 }
 /** Dos alternativas REALES para cambiar un ejercicio sin afectar la rutina: mismo músculo y patrón, distinto a los de hoy y a lo ya hecho. */
-export function swapOptions(ex, { exclude = [], equip = [], place = 'gimnasio', n = 2 } = {}) {
+/** busy = la máquina/estación está ocupada: manda otro equipo (las mancuernas y el peso corporal casi siempre están libres). */
+const FREE_EQ = new Set(['mancuerna', 'peso']);
+export function swapOptions(ex, { exclude = [], equip = [], place = 'gimnasio', n = 2, busy = false } = {}) {
   const ban = new Set([ex.id, ...exclude.map(x => (typeof x === 'string' ? (bySlug(x)?.id || x) : x.id))]);
-  const sc = e => (e.pat === ex.pat ? 6 : 0) + (e.role === ex.role ? 2 : 0) + (e.eq !== ex.eq ? 3 : 0) + prefScore(e, equip) + (e.bw ? -1 : 0);
+  const sc = e => (e.pat === ex.pat ? 6 : 0) + (e.role === ex.role ? 2 : 0) + (e.eq !== ex.eq ? (busy ? 9 : 3) : 0) + (busy && FREE_EQ.has(e.eq) ? 2 : 0) + prefScore(e, equip) + (e.bw ? -1 : 0);
   const pool = EXDB.filter(e => e.k === ex.k && !ban.has(e.id) && usable(e, { place }));
   const out = [];
   for (const e of [...pool].sort((a, b) => sc(b) - sc(a))) { if (out.length >= n) break; if (!out.some(o => o.eq === e.eq && o.pat === e.pat) || pool.length <= n) out.push(e); }
@@ -197,20 +199,36 @@ export function swapOptions(ex, { exclude = [], equip = [], place = 'gimnasio', 
 
 /* ---------- Descanso inteligente ---------- */
 const BASE = { H: 150, M: 105, L: 80, S: 55 };
+/* v35: descanso base entre series POR OBJETIVO [compuesto pesado H, compuesto M, aislamiento grande L, aislamiento pequeño S], en segundos.
+ * Hipertrofia: ≥2 min en compuestos y 60-90 s en aislamientos (Schoenfeld 2016: 3 min > 1 min; meta-análisis Singer 2024: descansar >60 s rinde algo más).
+ * Fuerza: 3-5 min en básicos pesados para repetir la carga (guía NSCA). Definición: misma carga, algo más denso (el déficit no se compensa
+ * acortando descansos: perderías reps). Mantenimiento/consolidación/dieta inversa: intermedio. */
+export const REST_G = {
+  hipertrofia: { H: 165, M: 120, L: 90, S: 65 },
+  fuerza: { H: 210, M: 150, L: 100, S: 75 },
+  'definición': { H: 150, M: 110, L: 80, S: 60 },
+  mantenimiento: { H: 140, M: 105, L: 75, S: 60 },
+};
+export const restGoal = (g = '') => (/fuerza/.test(g) ? 'fuerza' : /defin/.test(g) ? 'definición' : /manten|consolid|inversa/.test(g) ? 'mantenimiento' : 'hipertrofia');
+export const restBase = (cls, goal) => REST_G[restGoal(goal)][cls] || REST_G.hipertrofia.S;
 const WHY = { H: 'Compuesto pesado', M: 'Compuesto', L: 'Aislamiento grande', S: 'Aislamiento pequeño' };
 const r5 = x => Math.round(x / 5) * 5;
 export const fmtRest = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-/** Descanso tras una serie: depende del tipo de ejercicio, las reps, el RIR (cerca del fallo = más), el número de serie y el objetivo. */
-export function restFor(ex, { r = 10, rir = 2, setNo = 1, warm = false, drop = '', goal = 'hipertrofia' } = {}) {
+/** Descanso tras una serie: depende del objetivo, el tipo de ejercicio, las reps, el RIR (cerca del fallo = más), el número de serie,
+ *  el nivel (el principiante mueve cargas más bajas y recupera antes; el avanzado necesita más en compuestos) y la edad (≥45 años: +10 %). */
+export function restFor(ex, { r = 10, rir = 2, setNo = 1, warm = false, drop = '', goal = 'hipertrofia', level = '', age = 0 } = {}) {
   if (warm) return { sec: 40, why: 'Calentamiento: descanso corto' };
-  const cls = ex?.rest || (ex?.role === 'c' ? 'M' : 'S');
-  let sec = BASE[cls], why = [WHY[cls]];
-  if (r <= 6) { sec += cls === 'S' ? 15 : 30; why.push('pocas reps'); } else if (r >= 15) { sec -= cls === 'S' ? 10 : 15; why.push('reps altas'); }
+  const cls = ex?.rest || (ex?.role === 'c' ? 'M' : 'S'), g = restGoal(goal), big = cls === 'H' || cls === 'M';
+  let sec = REST_G[g][cls], why = [WHY[cls] + (g === 'fuerza' ? ' · fuerza' : g === 'definición' ? ' · definición' : '')];
+  if (r <= 5) { sec += cls === 'S' ? 15 : g === 'fuerza' && cls === 'H' ? 60 : 30; why.push('pocas reps'); }
+  else if (r <= 6) { sec += cls === 'S' ? 10 : 20; why.push('pocas reps'); }
+  else if (r >= 15) { sec -= cls === 'S' ? 10 : 15; why.push('reps altas'); }
   if (rir <= 0) { sec += 25; why.push('al fallo'); } else if (rir === 1) { sec += 10; why.push('cerca del fallo'); } else if (rir >= 3) { sec -= 15; why.push('con reserva'); }
-  if (setNo >= 3 && (cls === 'H' || cls === 'M')) { sec += 10; why.push('fatiga acumulada'); }
-  if (goal === 'fuerza') sec *= 1.3; else if (goal === 'definición') sec *= 0.95;
+  if (setNo >= 3 && big) { sec += 10; why.push('fatiga acumulada'); }
+  if (level === 'principiante') sec *= 0.9; else if (level === 'avanzado' && big) { sec *= 1.1; why.push('nivel avanzado'); }
+  if (age >= 45) { sec *= 1.1; why.push('recuperación por edad'); }
   if (drop === 'end') { sec = Math.max(sec, 90) + 30; why = ['Cierre del drop set: fatiga alta']; }
-  return { sec: Math.min(240, Math.max(30, r5(sec))), why: `${why[0]}${why.length > 1 ? ' · ' + why.slice(1).join(' · ') : ''}` };
+  return { sec: Math.min(g === 'fuerza' ? 300 : 240, Math.max(30, r5(sec))), why: `${why[0]}${why.length > 1 ? ' · ' + why.slice(1).join(' · ') : ''}` };
 }
 /** Descanso al cambiar de ejercicio: combina la fatiga previa con la demanda del siguiente movimiento y el objetivo. */
 export function transitionFor(cur, nxt, last = { sec: 75 }, goal = 'hipertrofia') {
@@ -221,6 +239,29 @@ export function transitionFor(cur, nxt, last = { sec: 75 }, goal = 'hipertrofia'
   const factor = goal === 'fuerza' ? 1.3 : goal === 'definición' ? 0.95 : 1;
   const sec = Math.min(210, Math.max(45, r5(recovery * factor + setup)));
   return { sec, why: `Antes de ${nxt.n} · ${same ? 'mismo músculo, recupera' : 'cambio de músculo, prepara el equipo'}${cls === 'H' ? ' · haz una serie de aproximación' : ''}` };
+}
+
+/* ---------- v35: duración estimada y ajuste de la sesión al tiempo disponible ---------- */
+const WORK_S = 40, CHANGE_S = 90, WARM_S = 300;
+/** Minutos estimados: calentamiento (5 min) + series (40 s; 80 s si es unilateral) + descansos según el tipo de ejercicio y el objetivo + cambios de ejercicio. */
+export function sessionMinutes(exs, { goal = 'hipertrofia' } = {}) {
+  let s = exs.length ? WARM_S : 0;
+  exs.forEach((e, i) => { const cls = e.rest || (e.role === 'c' ? 'M' : 'S'), n = Math.max(1, e.sets || 3); s += n * (e.uni ? 2 * WORK_S : WORK_S) + (n - 1) * restBase(cls, goal) + (i ? CHANGE_S : 0); });
+  return Math.round(s / 60);
+}
+/** Ajusta la sesión al tiempo disponible (como Fitbod), en este orden:
+ *  1) baja a 3 series (aislamientos primero, luego compuestos);
+ *  2) quita el último ejercicio de un músculo que conserva otro y le pasa sus series al que queda (máx. 4): menos cambios de máquina
+ *     y calentamientos = más series útiles en el mismo tiempo (3-4 series por ejercicio rinden más que muchos ejercicios a 2);
+ *  3) baja a 2 series. Nunca deja un músculo sin ejercicio. */
+export function fitSession(exs, budget, opts = {}) {
+  const list = exs.map(e => ({ ...e, sets: e.sets || 3 })), dropped = []; let cut = 0;
+  const over = () => budget > 0 && sessionMinutes(list, opts) > budget;
+  const trim = floor => { const top = role => list.filter(e => e.role === role && e.sets > floor).sort((a, b) => b.sets - a.sets)[0], e = top('i') || top('c'); if (!e) return false; e.sets--; cut++; return true; };
+  const merge = () => { const i = [...list.keys()].reverse().find(j => list[j].role === 'i' && list.some((x, k) => k !== j && x.k === list[j].k)); if (i == null) return false;
+    const [d] = list.splice(i, 1), keep = list.find(x => x.k === d.k), add = Math.max(0, Math.min(d.sets, 4 - keep.sets)); keep.sets += add; cut += d.sets - add; dropped.push(d.n); return true; };
+  for (let g = 0; g < 120 && over(); g++) if (!trim(3) && !merge() && !trim(2)) break;
+  return { exs: list, min: sessionMinutes(list, opts), cut, dropped };
 }
 
 /* ---------- Recuperación entre sesiones ---------- */

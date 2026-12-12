@@ -107,14 +107,17 @@ const clsOf = e => e?.rest || (e?.role === 'c' ? 'M' : 'S');
  * Pesa más lo que VIENE: un compuesto pesado exige llegar fresco; un aislamiento pequeño de otro músculo casi no necesita espera.
  * last = descanso que tocaba tras tu última serie ({sec}); rir = cercanía al fallo de esa serie.
  */
-export function changeRest(cur, nxt, { last = { sec: 75 }, goal = 'hipertrofia', rir = 2 } = {}) {
+export function changeRest(cur, nxt, { last = { sec: 75 }, goal = 'hipertrofia', rir = 2, level = '' } = {}) {
   const same = !!cur && !!nxt && cur.k === nxt.k, syn = !same && cur?.role === 'c' && (SYN[cur.k] || []).includes(nxt?.k), cls = clsOf(nxt);
   const setup = cls === 'H' ? 30 : cls === 'M' ? 20 : 10;                              // montar máquina, discos, ajustar asiento
   const carry = same ? 0.65 : syn ? 0.5 : 0.35;                                         // cuánta fatiga local arrastras al siguiente
   let sec = Math.max((last?.sec || 75) * (same ? 0.7 : syn ? 0.55 : 0.45), BASE[cls] * carry + (same ? 15 : 0)) + setup;
   if (rir <= 0) sec += 15;                                                              // vienes de una serie al fallo
-  sec *= /fuerza/.test(goal) ? 1.3 : /defin/.test(goal) ? 0.9 : 1;
-  sec = Math.min(240, Math.max(45, r5(sec)));
+  // v35: el objetivo ya viene incluido en last (restFor por objetivo); aquí solo se ajusta lo que exige el ejercicio que SIGUE.
+  const strength = /fuerza/.test(goal);
+  sec *= strength ? (cls === 'H' ? 1.3 : 1.15) : /defin/.test(goal) ? 0.92 : /manten|consolid|inversa/.test(goal) ? 0.95 : 1;
+  if (level === 'principiante') sec *= 0.92;
+  sec = Math.min(strength ? 270 : 240, Math.max(45, r5(sec)));
   const approach = cls === 'H' || (cls === 'M' && !same && !syn);
   const reason = same ? 'mismo músculo: recupera antes de seguir' : syn ? `${nxt.m || 'músculo'} ya ayudó en el anterior: recuperación media` : 'cambia el músculo: prepara el equipo';
   return { sec, same, syn, approach, cls, reason,
