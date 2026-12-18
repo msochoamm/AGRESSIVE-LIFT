@@ -97,6 +97,19 @@ export function cardioFor({ goal = '', dietGoal = '', ks = [], restDay = false, 
   return { toca, min: Math.max(0, min), kind, title, detail, why, steps: C.steps, goal: key, label: C.label, weekly: C.weekly, lower };
 }
 
+/* ---------- v36: temporizador indestructible ----------
+ * La app guarda la hora EXACTA de fin del descanso (at) en localStorage. Si el sistema congela o cierra la app, al volver se
+ * recalcula con el reloj: cuánto falta o cuánto te pasaste, y se avisa con sonido y vibración. */
+/** Estado de un descanso guardado {at} en el instante now. status: 'running' (quedan left ms) | 'over' (terminó hace over ms, ≤ maxOver) | 'none'. */
+export function restState(saved, now = Date.now(), { maxOver = 10 * 60e3 } = {}) {
+  if (!saved || !(+saved.at > 0)) return { status: 'none', left: 0, over: 0 };
+  const left = +saved.at - now;
+  if (left > 0) return { status: 'running', left, over: 0 };
+  return -left <= maxOver ? { status: 'over', left: 0, over: -left } : { status: 'none', left: 0, over: -left };
+}
+/** 83 000 ms → «1:23». */
+export const fmtClock = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
 /* ---------- Descanso al cambiar de ejercicio ---------- */
 const BASE = { H: 150, M: 105, L: 80, S: 55 };
 /* Sinergistas: músculos que ya trabajaron de ayudantes en el ejercicio anterior (llegan con fatiga parcial). */

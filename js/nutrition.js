@@ -99,8 +99,13 @@ export const QUESTIONS = [
   { k: 'eatsout', q: '¿Comes corrientazo / en la calle? (opcional)', opts: [['si', 'Sí, seguido'], ['no', 'Casi nunca']] },
   { k: 'supps', q: 'Suplementos (opcional)', multi: true, opts: [['whey', 'Whey'], ['creatina', 'Creatina'], ['ninguno', 'Ninguno']] },
   { k: 'barriers', q: '¿Qué te hace fallar en la dieta? (opcional)', multi: true, opts: [['antojos', 'Antojos'], ['tiempo', 'Falta de tiempo'], ['fuera', 'Comer fuera'], ['cocinar', 'No sé cocinar'], ['dinero', 'Presupuesto'], ['hambre', 'Mucha hambre']] },
+  // v36: preguntas prácticas de preparación (lo que más decide si cumples la dieta un martes cualquiera)
+  { k: 'bfast', q: '🌅 ¿Cómo quieres tus desayunos?', opts: [['noche', '🌙 Los dejo listos la noche anterior'], ['frio', '🧊 Listos en la nevera para comer frío'], ['caliente', '🍳 Los cocino en la mañana'], ['rapido', '⚡ Algo de 2 minutos']] },
+  { k: 'lunch', q: '🍱 Entre semana, ¿dónde almuerzas?', opts: [['tupper', '🍱 Llevo tupper'], ['casa', '🏠 En casa'], ['fuera', '🍽️ Compro fuera']] },
+  { k: 'micro', q: '🔥 ¿Tienes microondas donde almuerzas?', opts: [['si', 'Sí'], ['no', 'No: lo como frío']] },
+  { k: 'prepday', q: '🔪 ¿Qué días puedes cocinar en tanda?', multi: true, opts: [['dom', 'Domingo'], ['mie', 'Miércoles'], ['noche', 'Un rato cada noche'], ['ninguno', 'Ninguno: cocino al día']] },
 ];
-export const LABELS = { budget: 'presupuesto', proteins: 'proteínas', cook: 'tiempo de cocina', fridge: 'nevera', style: 'estilo', meals: 'comidas al día', dietStyle: 'estilo de dieta', carbs: 'carbohidratos', fats: 'grasas', dislikes: 'alimentos que no te gustan', restrict: 'restricciones', eatsout: 'comida en la calle', supps: 'suplementos', barriers: 'obstáculos' };
+export const LABELS = { budget: 'presupuesto', proteins: 'proteínas', cook: 'tiempo de cocina', fridge: 'nevera', style: 'estilo', meals: 'comidas al día', dietStyle: 'estilo de dieta', carbs: 'carbohidratos', fats: 'grasas', dislikes: 'alimentos que no te gustan', restrict: 'restricciones', eatsout: 'comida en la calle', supps: 'suplementos', barriers: 'obstáculos', bfast: 'desayunos', lunch: 'almuerzo', micro: 'microondas', prepday: 'días de cocina' };
 export const STEPS = [['profile', 'Perfil y objetivo'], ['budget', 'Presupuesto'], ['proteins', 'Proteínas'], ['cook', 'Tiempo'], ['fridge', 'Nevera'], ['style', 'Estilo'], ['carbs', 'Carbohidratos'], ['fats', 'Grasas'], ['meals', 'Comidas']];
 
 const has = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null && v !== '');
@@ -251,7 +256,41 @@ const TPL = [
   { id: 's-avena-whey', slot: 'snack', name: 'Avena batida con whey y leche', prep: 'rapido', mins: 3, p: { food: 'whey' }, c: 'avena', fixed: [['leche', 150]], tags: ['whey', 'dairy'] },
   { id: 's-yogur-avena', slot: 'snack', name: 'Yogur griego con avena y fruta', prep: 'nevera', mins: 1, p: { food: 'yogur' }, c: 'avena', fixed: [['banano', 80]], fat: 'mani', tags: ['dairy'] },
   { id: 's-pan-atun', slot: 'snack', name: 'Pan integral con atún', prep: 'rapido', mins: 4, p: { food: 'atun' }, c: 'pan', fixed: [], tags: ['gluten'], needs: 'atun' },
+  // v36: comidas que se comen FRÍAS (tupper sin microondas, nevera de la oficina)
+  { id: 'a-ensalada', slot: 'almuerzo', name: 'Ensalada fría de {P} con papa y verduras', prep: 'nevera', mins: 5, p: { pool: true, not: ['higado', 'corazon', 'huevo', 'lenteja', 'frijol'] }, c: 'papa', fixed: [['verduras', 180]], fat: 'aceite', tags: [] },
+  { id: 'a-arroz-frio', slot: 'almuerzo', name: 'Ensalada de arroz con {P}, verduras y limón', prep: 'nevera', mins: 5, p: { pool: true, not: ['higado', 'corazon', 'huevo', 'lenteja', 'frijol'] }, c: 'arroz', fixed: [['verduras', 150]], fat: 'aceite', tags: [] },
+  { id: 'a-wrap', slot: 'almuerzo', name: 'Sándwich grande de {P} con verduras', prep: 'nevera', mins: 5, p: { pool: true, only: ['pechuga', 'muslo', 'atun', 'res', 'cerdo'] }, c: 'pan', fixed: [['verduras', 100]], fat: 'aguacate', tags: ['gluten'] },
+  { id: 'c-ensalada', slot: 'cena', name: 'Ensalada completa de {P} con batata', prep: 'nevera', mins: 5, p: { pool: true, not: ['higado', 'corazon', 'huevo', 'lenteja', 'frijol'] }, c: 'camote', fixed: [['verduras', 180]], fat: 'aceite', tags: [] },
+  // v36: clásicos de las webs fit (meal prep de desayunos, changua, pancakes sin whey, chili en tanda)
+  { id: 'd-muffins', slot: 'desayuno', name: 'Muffins de huevo y verduras con arepa', prep: 'nevera', mins: 2, p: { food: 'huevo' }, c: 'arepa', fixed: [['verduras', 80]], fat: 'aceite', tags: ['egg'] },
+  { id: 'd-changua', slot: 'desayuno', name: 'Changua con huevo y pan integral', prep: 'cocinar', mins: 10, p: { food: 'huevo' }, c: 'pan', fixed: [['leche', 250]], tags: ['egg', 'dairy', 'gluten'] },
+  { id: 'd-pancake-huevo', slot: 'desayuno', name: 'Pancakes de avena, huevo y banano', prep: 'cocinar', mins: 12, p: { food: 'huevo' }, c: 'avena', fixed: [['banano', 100]], tags: ['egg'] },
+  { id: 'a-chili', slot: 'almuerzo', name: 'Chili de {P} con fríjoles y arroz', prep: 'nevera', mins: 5, p: { pool: true, only: ['molida', 'res', 'pechuga', 'muslo'] }, c: 'arroz', fixed: [['frijol', 120], ['verduras', 100]], fat: 'aceite', tags: [], needs: 'legumbres' },
+  { id: 's-muffins', slot: 'snack', name: 'Muffins de huevo con fruta', prep: 'nevera', mins: 1, p: { food: 'huevo' }, c: 'banano', fixed: [['verduras', 40]], tags: ['egg'] },
+  // v36: «prepara, guarda en la nevera, saca y come» — tandas de 3-4 días que se comen frías o con 1 min de microondas
+  { id: 'd-oats-yogur', slot: 'desayuno', name: 'Overnight oats con yogur griego (sin whey)', prep: 'nevera', mins: 2, p: { food: 'yogur' }, c: 'avena', fixed: [['leche', 100], ['banano', 100]], fat: 'mani', tags: ['dairy'] },
+  { id: 'd-oats-cacao', slot: 'desayuno', name: 'Overnight oats de cacao y banano', prep: 'nevera', mins: 2, p: { food: 'whey' }, c: 'avena', fixed: [['leche', 200], ['banano', 100]], fat: 'mani', tags: ['dairy', 'whey'] },
+  { id: 'd-parfait', slot: 'desayuno', name: 'Parfait de yogur, avena y fruta en frasco', prep: 'nevera', mins: 1, p: { food: 'yogur' }, c: 'avena', fixed: [['banano', 80]], fat: 'mani', tags: ['dairy'] },
+  { id: 'd-sandwich-huevo', slot: 'desayuno', name: 'Sándwich de huevo duro y aguacate', prep: 'nevera', mins: 2, p: { food: 'huevo' }, c: 'pan', fixed: [['aguacate', 40], ['verduras', 40]], tags: ['egg', 'gluten'] },
+  { id: 'd-arepa-atun', slot: 'desayuno', name: 'Arepa con ensalada fría de atún', prep: 'nevera', mins: 2, p: { food: 'atun' }, c: 'arepa', fixed: [['verduras', 60]], fat: 'aguacate', tags: [], needs: 'atun' },
+  { id: 'd-arepa-congelada', slot: 'desayuno', name: 'Arepas rellenas de huevo y fríjol (tanda congelable)', prep: 'nevera', mins: 3, p: { food: 'huevo' }, c: 'arepa', fixed: [['frijol', 60]], fat: 'aceite', tags: ['egg'] },
+  { id: 'a-pasta-fria', slot: 'almuerzo', name: 'Ensalada de pasta fría con {P} y verduras', prep: 'nevera', mins: 3, p: { pool: true, not: ['higado', 'corazon', 'huevo', 'lenteja', 'frijol'] }, c: 'pasta', fixed: [['verduras', 150]], fat: 'aceite', tags: ['gluten'] },
+  { id: 'a-lentejas-fria', slot: 'almuerzo', name: 'Ensalada fría de lentejas con {P} y arroz', prep: 'nevera', mins: 3, p: { pool: true, not: ['higado', 'corazon', 'lenteja', 'frijol'] }, c: 'arroz', fixed: [['lenteja', 150], ['verduras', 120]], fat: 'aceite', tags: [], needs: 'legumbres' },
+  { id: 'a-burrito-bowl', slot: 'almuerzo', name: 'Burrito bowl de {P}, arroz, fríjol y aguacate', prep: 'nevera', mins: 3, p: { pool: true, not: ['higado', 'corazon', 'huevo', 'lenteja', 'frijol'] }, c: 'arroz', fixed: [['frijol', 100], ['verduras', 80], ['aguacate', 40]], tags: [], needs: 'legumbres' },
+  { id: 'a-atun-pasta', slot: 'almuerzo', name: 'Ensalada de pasta con atún, verduras y limón', prep: 'nevera', mins: 3, p: { food: 'atun' }, c: 'pasta', fixed: [['verduras', 150]], fat: 'aceite', tags: ['gluten'], needs: 'atun' },
+  { id: 'c-bowl-frio', slot: 'cena', name: 'Bowl frío de {P}, arroz y verduras con limón', prep: 'nevera', mins: 3, p: { pool: true, not: ['higado', 'corazon', 'huevo', 'lenteja', 'frijol'] }, c: 'arroz', fixed: [['verduras', 180]], fat: 'aceite', tags: [] },
+  { id: 'c-atun-papa', slot: 'cena', name: 'Ensalada de atún con papa y verduras', prep: 'nevera', mins: 3, p: { food: 'atun' }, c: 'papa', fixed: [['verduras', 150]], fat: 'aceite', tags: [], needs: 'atun' },
+  { id: 's-oats-mini', slot: 'snack', name: 'Mini overnight oats con yogur', prep: 'nevera', mins: 1, p: { food: 'yogur' }, c: 'avena', fixed: [['leche', 80]], tags: ['dairy'] },
+  { id: 's-batido-yogur', slot: 'snack', name: 'Batido de yogur, avena y banano en botella', prep: 'nevera', mins: 1, p: { food: 'yogur' }, c: 'banano', fixed: [['leche', 150], ['avena', 20]], tags: ['dairy'] },
+  { id: 's-arepa-pollo', slot: 'snack', name: 'Arepa con {P} desmechado (fría)', prep: 'nevera', mins: 1, p: { pool: true, only: ['muslo', 'pechuga', 'res', 'cerdo'] }, c: 'arepa', fixed: [], tags: [] },
+  { id: 's-huevos-papa', slot: 'snack', name: 'Huevos duros con papa y sal', prep: 'nevera', mins: 1, p: { food: 'huevo' }, c: 'papa', fixed: [], tags: ['egg'] },
+  { id: 's-requeson-pan', slot: 'snack', name: 'Pan integral con requesón y banano', prep: 'nevera', mins: 2, p: { food: 'requeson' }, c: 'pan', fixed: [['banano', 60]], tags: ['dairy', 'gluten'] },
+  { id: 's-atun-papa', slot: 'snack', name: 'Ensalada de atún con papa', prep: 'nevera', mins: 1, p: { food: 'atun' }, c: 'papa', fixed: [['verduras', 60]], fat: 'aceite', tags: [], needs: 'atun' },
 ];
+/* v36: comidas que se pueden comer frías, sin recalentar. Las usa la pregunta de desayunos («listos en la nevera para comer frío») y la de microondas. */
+export const COLD = new Set(['d-oats', 'd-yogur', 'd-duros', 'd-requeson', 's-yogur', 's-huevos', 's-sandwich', 's-requeson', 's-yogur-avena', 's-pan-atun', 's-batido', 'a-ensalada', 'a-arroz-frio', 'a-wrap', 'a-papa', 'c-ensalada', 'c-papa', 'd-muffins', 's-muffins',
+  'd-oats-yogur', 'd-oats-cacao', 'd-parfait', 'd-sandwich-huevo', 'd-arepa-atun', 'a-pasta-fria', 'a-lentejas-fria', 'a-burrito-bowl', 'a-atun-pasta', 'c-bowl-frio', 'c-atun-papa',
+  's-oats-mini', 's-batido-yogur', 's-arepa-pollo', 's-huevos-papa', 's-requeson-pan', 's-atun-papa']);
 
 /* Recetas de preparación por plantilla. {P} = proteína del día. Las cantidades son las que muestra cada comida. */
 const COOK_P = '{COOK}';
@@ -273,6 +312,33 @@ const COOK = {
 const cookFor = pf => COOK[pf] || COOK.muslo;
 const RECIPES = {
   'd-oats': ['En un frasco mezcla la avena con la leche y la whey hasta que no queden grumos.', 'Añade el banano en rodajas y el maní por encima.', 'Tapa y deja en la nevera mínimo 4 horas (ideal de un día para otro). Se come frío o tibio.'],
+  'a-ensalada': [COOK_P + ' Deja enfriar y córtalo en cubos.', 'Cocina la papa en cubos 12-15 min en agua con sal; escúrrela y deja enfriar.', 'Mezcla con las verduras picadas, limón, sal y el aceite. Guarda en tupper: se come FRÍA, aguanta 3 días en nevera.'],
+  'a-arroz-frio': [COOK_P + ' Deja enfriar y desmenúzalo o córtalo en tiras.', 'Usa arroz ya cocido y frío (mejor del día anterior).', 'Mezcla arroz, proteína y verduras picadas con limón, sal y el aceite. Tupper a la nevera: se come frío.'],
+  'a-wrap': [COOK_P + ' Córtalo en tiras finas.', 'Arma el sándwich con el pan, la proteína, las verduras y el aguacate machacado con sal y limón.', 'Envuélvelo en papel aluminio o en un tupper: aguanta frío hasta el almuerzo.'],
+  'c-ensalada': [COOK_P, 'Cocina la batata en cubos 15 min (o al horno 25 min a 200 °C) y deja enfriar.', 'Mezcla todo con las verduras, limón, sal y el aceite. Se come fría o a temperatura ambiente.'],
+  'd-muffins': ['Bate los huevos con sal y pimienta y agrega las verduras picadas muy finas.', 'Reparte en un molde de muffins (o en tazas) untado con una gota de aceite y hornea 18-20 min a 180 °C (o 2-3 min por taza en el microondas).', 'Haz los de 3-4 días de una vez: en tupper duran 4 días en la nevera. Se comen fríos o con 30 s de microondas, junto a la arepa.'],
+  'd-changua': ['Calienta la leche con una pizca de sal, cebolla larga y cilantro picados.', 'Cuando hierva, baja el fuego, casca los huevos dentro uno a uno y déjalos cuajar 3-4 min sin revolver.', 'Sirve con el pan integral tostado en trozos (como el calado tradicional).'],
+  'd-pancake-huevo': ['Tritura la avena y mézclala con los huevos y medio banano aplastado hasta tener una masa espesa.', 'Cocina porciones en sartén antiadherente a fuego medio, 2 min por lado.', 'Sirve con el resto del banano en rodajas. Sin whey: toda la proteína sale del huevo.'],
+  'a-chili': [COOK_P + ' Córtalo en trozos pequeños o desmenúzalo.', 'Sofríe cebolla, ajo y tomate picados con el aceite 3 min; agrega comino, paprika y sal.', 'Suma la proteína, los fríjoles cocidos y las verduras; 10 min a fuego bajo hasta que espese. Sirve con el arroz. Aguanta 4 días en nevera y se congela perfecto.'],
+  's-muffins': ['Saca 2-3 muffins de huevo de la tanda (receta del desayuno) y acompáñalos con la fruta.', 'Se comen fríos: ideales para el bolso o la oficina.'],
+  'd-oats-yogur': ['En 3-4 frascos reparte la avena, el yogur griego y la leche; mezcla bien.', 'Pon el banano en rodajas y el maní encima solo el día que lo comas (así no se oscurece).', 'Tapa y a la nevera: aguantan 3-4 días. Se comen fríos, directo del frasco.'],
+  'd-oats-cacao': ['En cada frasco mezcla la avena, la leche, la whey y 1 cdita de cacao en polvo sin azúcar hasta que no queden grumos.', 'Añade el banano aplastado (endulza solo) y el maní por encima.', 'Nevera mínimo 4 h; prepara 3-4 frascos el domingo y duran hasta el jueves.'],
+  'd-parfait': ['En frascos de vidrio arma capas: yogur, avena, banano en rodajas y otra capa de yogur.', 'El maní va en una bolsita aparte para que siga crocante.', 'Duran 3 días en la nevera: saca, mezcla y come.'],
+  'd-sandwich-huevo': ['Cocina una tanda de huevos duros (10 min) y guárdalos con cáscara: duran 7 días en la nevera.', 'Por la mañana pela, corta en rodajas y arma el sándwich con el aguacate machacado con sal y limón y las verduras en tiras.', 'Si lo armas la noche anterior, envuélvelo bien y pon el aguacate en el centro para que no ablande el pan.'],
+  'd-arepa-atun': ['Mezcla el atún escurrido con las verduras picadas finas, limón, sal y pimienta: es la ensalada base para 3 días (tupper bien cerrado).', 'Calienta o tuesta la arepa 1-2 min (o cómela a temperatura ambiente).', 'Sirve la ensalada de atún encima con el aguacate en láminas.'],
+  'd-arepa-congelada': ['Abre las arepas y rellénalas con huevo revuelto (cocinado con una gota de aceite) y los fríjoles cocidos y algo aplastados.', 'Envuelve cada una en papel aluminio o film: 4 días en nevera o 1 mes en el congelador.', 'Para comer: 1-2 min en microondas o sartén tapada (del congelador, pásala a la nevera la noche anterior).'],
+  'a-pasta-fria': [COOK_P + ' Deja enfriar y córtalo en cubos o tiras.', 'Cocina la pasta al dente, pásala por agua fría y escúrrela bien.', 'Mezcla con las verduras picadas, limón, sal, orégano y el aceite. Reparte en tuppers: 3-4 días en nevera, se come fría.'],
+  'a-lentejas-fria': ['Usa lentejas cocidas y bien escurridas (frías).', COOK_P + ' Deja enfriar y córtalo en trozos.', 'Mezcla lentejas, arroz frío, proteína y verduras picadas con limón, comino, sal y el aceite. Tupper a la nevera: 3-4 días, se come fría.'],
+  'a-burrito-bowl': [COOK_P + ' Sazónalo con comino y paprika y córtalo en tiras.', 'En cada tupper pon arroz, fríjoles cocidos, la proteína y las verduras (tomate, cebolla, cilantro).', 'El aguacate se agrega al comer (o con limón por encima para que no se oxide). 3-4 días en nevera; frío o 1 min de microondas.'],
+  'a-atun-pasta': ['Cocina la pasta al dente, pásala por agua fría y escúrrela.', 'Mezcla con el atún escurrido, las verduras picadas, limón, sal y el aceite.', 'Reparte en tuppers: 3 días en nevera. Se come fría: perfecta sin microondas.'],
+  'c-bowl-frio': [COOK_P + ' Deja enfriar y desmenúzalo.', 'Enfría el arroz rápido (extendido en una bandeja) y guárdalo en menos de 1 h.', 'Arma los bowls con arroz, proteína y verduras crudas o salteadas; limón, sal y el aceite al servir. 3-4 días en nevera.'],
+  'c-atun-papa': ['Cocina la papa en cubos 12-15 min y deja enfriar.', 'Mezcla con el atún escurrido, las verduras picadas, limón, sal y el aceite.', 'Tupper a la nevera: 3 días. Se come fría.'],
+  's-oats-mini': ['En frascos pequeños mezcla la avena con el yogur y la leche.', 'Tapa y deja en la nevera desde la noche anterior (aguantan 3 días).', 'Saca y come: ideal para media tarde.'],
+  's-batido-yogur': ['Licúa el yogur, la leche, la avena y el banano.', 'Guarda en botella bien tapada en la nevera: máximo 2 días.', 'Agita antes de tomar.'],
+  's-arepa-pollo': [COOK_P + ' Desmecha la proteína y guárdala en tupper (3-4 días).', 'Rellena la arepa con la proteína desmechada fría (con un poco de limón y sal).', 'Envuélvela para llevar; se come fría o con 30 s de microondas.'],
+  's-huevos-papa': ['Cocina una tanda de huevos duros (10 min) y de papas pequeñas (15-20 min).', 'Guarda en tupper: huevos con cáscara 7 días, papa cocida 3-4 días.', 'Saca la porción, pela y come con sal y pimienta.'],
+  's-requeson-pan': ['Unta el requesón en el pan integral.', 'Pon el banano en rodajas encima (y una pizca de canela si quieres).', 'Para llevar, lleva el requesón en un frasco y arma al momento.'],
+  's-atun-papa': ['Cocina papas en cubos (tanda para 3 días) y deja enfriar.', 'Mezcla la porción con el atún escurrido, las verduras picadas, limón, sal y el aceite.', 'Tupper a la nevera: 3 días. Se come fría.'],
   'd-yogur': ['Pon el yogur griego en un bowl.', 'Agrega la avena y el banano en rodajas.', 'Termina con el maní picado. Listo en 3 min, sin cocinar.'],
   'd-duros': ['Cocina los huevos en agua hirviendo 10 min; pásalos a agua fría y pélalos.', 'Sirve con el pan integral y el banano.', 'Puedes dejar los huevos duros hechos en la nevera hasta 4 días.'],
   'd-calentado': ['Calienta el arroz y los fríjoles ya cocidos en una sartén con un chorrito de agua.', 'Aparte, fríe o revuelve los huevos en poco aceite hasta que cuajen.', 'Sirve todo junto y añade el maní o cebolla picada si quieres.'],
@@ -482,6 +548,7 @@ export function generateMenu(target, prefs = {}, seed = 0, opts = {}) {
   const eggOK = (prefs.proteins || []).includes('huevo') || !(prefs.proteins || []).length, atunOK = (prefs.proteins || []).includes('atun');
   const fridge = prefs.fridge || 'mixto', cookMax = { rapido: 15, medio: 30, largo: 999 }[prefs.cook] || 999, batch = prefs.style === 'batch';
   const veg = rs.includes('vegetariano'), ex = [...(prefs.excluded || []), ...derivedExcluded(prefs)]; // ex: alimentos que la persona quitó en «Elige tus alimentos»
+  const maxTier = { economico: 1, medio: 2, libre: 3 }[prefs.budget] || 2;
   // Pool genérico: sin huevo/hígado/legumbres como proteína principal (cantidades poco realistas); solo si la plantilla lo pide o no hay otra.
   const poolFor = t => { const f = (list) => list.filter(id => (!t.p.only || t.p.only.includes(id)) && !(t.p.not || []).includes(id)); const base = f(pool.filter(id => !['huevo', 'higado', 'lenteja', 'frijol'].includes(id) || (t.p.only || []).includes(id))); return base.length || t.p.only ? base : f(pool); };
   const allow = t => {
@@ -489,7 +556,8 @@ export function generateMenu(target, prefs = {}, seed = 0, opts = {}) {
     if (t.tags.includes('whey') && !whey) return false; if (t.tags.includes('egg') && !eggOK) return false;
     if (t.needs === 'eatsout' && prefs.eatsout !== 'si') return false; if (t.needs === 'atun' && !atunOK) return false;
     if (t.needs === 'legumbres' && !(prefs.proteins || []).includes('legumbres')) return false; if (t.needs === 'veg' && !veg) return false;
-    if (t.p.food && ex.includes(t.p.food)) return false; if (ex.includes(t.c)) return false; if (t.fixed.some(([id]) => ex.includes(id) && id !== 'verduras')) return false;
+    if (t.p.food && ex.includes(t.p.food)) return false; if (ex.includes(t.c)) return false;
+    if (t.p.food && FOODS[t.p.food].tier > maxTier) return false; // v36: la proteína fija (yogur, requesón, atún, whey) también respeta el presupuesto if (t.fixed.some(([id]) => ex.includes(id) && id !== 'verduras')) return false;
     if (t.p.pool && !poolFor(t).length) return false;
     return true;
   };
@@ -518,6 +586,17 @@ export function generateMenu(target, prefs = {}, seed = 0, opts = {}) {
     if (list.length < 2) list = [...list, ...generic(slot).filter(g => allow(g))]; // sin plantillas (o solo una): completa con comidas genéricas válidas
     if ((fridge === 'si') && (slot === 'desayuno' || slot === 'cena' || slot === 'snack')) step(t => t.prep === 'nevera');
     else if (fridge === 'no') step(t => t.prep !== 'nevera');
+    // v36: preguntas prácticas. Se aplican como filtros SUAVES (step): si dejarían la comida sin opciones, se ignoran.
+    if (slot === 'desayuno') {
+      if (prefs.bfast === 'frio') step(t => COLD.has(t.id));
+      else if (prefs.bfast === 'noche') step(t => t.prep === 'nevera');
+      else if (prefs.bfast === 'caliente') step(t => t.prep === 'cocinar' || t.prep === 'rapido');
+      else if (prefs.bfast === 'rapido') step(t => t.mins <= 3 || COLD.has(t.id));
+    }
+    if (slot === 'almuerzo') {
+      if (prefs.lunch === 'fuera') { const out = TPL.filter(t => t.slot === slot && t.prep === 'fuera' && allow({ ...t, needs: '' })); if (out.length) list = [...out, ...list.filter(t => t.prep !== 'fuera')].slice(0, Math.max(2, out.length + 1)); }
+      else if (prefs.lunch === 'tupper') { step(t => t.prep === 'nevera'); if (prefs.micro === 'no') step(t => COLD.has(t.id)); }
+    }
     return list;
   };
   const days = [];
@@ -613,20 +692,85 @@ function prepPlan(days) {
 }
 /** Lista de compras (peso crudo aproximado). */
 export function groceries(menu) {
-  const tot = {};
-  menu.days.forEach(ms => ms.forEach(m => m.items.forEach(it => { tot[it.id] = (tot[it.id] || 0) + it.g * (FOODS[it.id].raw || 1); })));
+  const tot = {}; // el corrientazo (prep 'fuera') se compra hecho: no va a la lista
+  menu.days.forEach(ms => ms.filter(m => m.prep !== 'fuera').forEach(m => m.items.forEach(it => { tot[it.id] = (tot[it.id] || 0) + it.g * (FOODS[it.id].raw || 1); })));
   const veg = tot.verduras; if (veg) { delete tot.verduras; vegSplit(veg).forEach(([n, g]) => { tot[vegId(n)] = g; }); } // zanahoria, brócoli… por separado: se compra cada una
   return Object.entries(tot).map(([id, g]) => {
     const vn = id.startsWith('veg-') ? VEG_MIX.find(([n]) => vegId(n) === id)[0] : null, f = vn ? { ...FOODS.verduras, n: vn } : FOODS[id], rounded = Math.ceil(g / 50) * 50;
-    return { id, need: f.unit ? Math.ceil(g / f.unit) : rounded, group: f.kind, n: f.unit ? `${f.n}` : f.n, amount: f.unit ? `${Math.ceil(g / f.unit)} huevos` : rounded >= 1000 ? `${(rounded / 1000).toFixed(rounded % 1000 ? 2 : 0).replace(/0$/, '')} kg` : `${rounded} g`, tier: f.tier };
+    // se compra crudo/seco: «Arroz cocido 350 g» confundía (son 350 g de arroz seco que rinden ~875 g cocido)
+    const sn = f.unit ? f.n : f.n.replace(/ cocid[oa]s?$/i, '') + (f.raw < 1 ? ' (en seco)' : '');
+    return { id, need: f.unit ? Math.ceil(g / f.unit) : rounded, group: f.kind, n: sn, amount: f.unit ? `${Math.ceil(g / f.unit)} huevos` : rounded >= 1000 ? `${(rounded / 1000).toFixed(rounded % 1000 ? 2 : 0).replace(/0$/, '')} kg` : `${rounded} g`, tier: f.tier };
   }).sort((a, b) => ['prot', 'supp', 'dairy', 'carb', 'veg', 'fat'].indexOf(a.group) - ['prot', 'supp', 'dairy', 'carb', 'veg', 'fat'].indexOf(b.group));
 }
 
+/* ---------- v36: precios, costo del menú y dietas por presupuesto ----------
+ * Precios de referencia al detal en Colombia (dic-2026, COP) por kg de lo que se COMPRA (arroz, pasta y legumbres en seco;
+ * carnes en crudo) y el huevo por unidad. Fuentes: SIPSA-DANE/Corabastos (mayorista) + supermercados (Olímpica, D1, Ara),
+ * redondeados al detal. Son estimados: cuando anotas lo que pagaste en la lista de compras, la app usa TU precio. */
+export const PRICE_REF = 'dic 2026';
+export const PRICES = {
+  muslo: 13500, pechuga: 18500, molida: 28000, res: 40000, cerdo: 24000, pescado: 25000, atun: 40000, huevo: 600,
+  higado: 12000, corazon: 14000, lenteja: 11000, frijol: 12000, whey: 220000, yogur: 20000, leche: 4500, requeson: 18000,
+  arroz: 4000, papa: 2800, platano: 3500, pasta: 8000, avena: 9000, pan: 12000, arepa: 9000, banano: 3000, camote: 4000, yuca: 2800,
+  'veg-zanahoria': 3000, 'veg-brocoli': 8000, 'veg-habichuela': 5000, 'veg-tomate-y-cebolla': 4500, verduras: 5000, zuquini: 4000,
+  aguacate: 8000, mani: 20000, aceite: 10000,
+};
+/** Corrientazo (almuerzo ejecutivo) promedio: se suma aparte porque no se compra en el mercado. */
+export const EATOUT_COP = 16000;
+/** Precio unitario (por kg o por huevo) a usar: el del usuario si lo anotó, si no el de referencia. */
+export const unitPrice = (id, my = {}) => { const m = +my[id]?.v; return m > 0 ? { v: m, src: 'mine' } : { v: PRICES[id] ?? (String(id).startsWith('veg-') ? PRICES.verduras : 0), src: 'ref' }; };
+/** Costo de una fila de la lista de compras (need = gramos o huevos). Redondeado a $50. */
+export function itemCost(row, my = {}) {
+  const u = unitPrice(row.id, my), c = row.id === 'huevo' ? row.need * u.v : row.need / 1000 * u.v;
+  return { cost: Math.round(c / 50) * 50, unit: u.v, src: u.v ? u.src : 'none' };
+}
+/** Costo total de una lista de compras. */
+export function listCost(list, my = {}) {
+  let total = 0, mine = 0;
+  const rows = list.map(r => { const c = itemCost(r, my); total += c.cost; if (c.src === 'mine') mine++; return { ...r, ...c }; });
+  return { total: Math.round(total / 100) * 100, rows, mine, n: list.length };
+}
+/** Costo del menú: mercado + corrientazos, y su proyección a semana (7 días) y mes (30.4 días). */
+export function menuCost(menu, my = {}) {
+  const days = menu.days.filter(d => d.length).length || 1, c = listCost(groceries(menu), my);
+  const outN = menu.days.reduce((a, ms) => a + ms.filter(m => m.prep === 'fuera').length, 0), all = c.total + outN * EATOUT_COP, per = all / days;
+  return { ...c, eatout: outN * EATOUT_COP, all, days, perDay: Math.round(per / 100) * 100, week: Math.round(per * 7 / 100) * 100, month: Math.round(per * 30.4 / 1000) * 1000 };
+}
+/** Dietas predeterminadas por presupuesto: fijan presupuesto, proteínas base y suplementos; respetan lo demás (comidas, tiempo, nevera, odios). */
+export const BUDGET_PRESETS = {
+  economico: { n: '💸 Económica', d: 'Huevo, muslo de pollo, hígado o corazón, lentejas y fríjol, con arroz, papa, arepa, avena y banano. Cocinas en tanda y no botas comida.', proteins: ['pollo', 'huevo', 'visceras', 'legumbres'], whey: false },
+  medio: { n: '⚖️ Media', d: 'Pechuga, carne molida, atún y huevo, con yogur griego, arroz, papa, pasta y avena. Más variedad sin disparar el gasto.', proteins: ['pollo', 'molida', 'atun', 'huevo', 'legumbres'], whey: null },
+  libre: { n: '🥩 Alta', d: 'Res magra, pescado, pechuga, atún y whey, con yogur griego y requesón. Lo más magro y práctico, con la mayor variedad.', proteins: ['pollo', 'res', 'pescado', 'atun', 'huevo'], whey: true },
+};
+export function presetPrefs(prefs = {}, key) {
+  const P = BUDGET_PRESETS[key]; if (!P) return prefs;
+  let supps = [...(prefs.supps || [])]; if (P.whey === false) supps = supps.filter(s => s !== 'whey'); if (P.whey && !supps.includes('whey')) supps.push('whey');
+  return { ...prefs, budget: key, proteins: [...P.proteins], supps, preset: key };
+}
+/** Costo semanal estimado de cada dieta predeterminada con TU meta y tus preferencias (mismas semillas = comparables). */
+export function presetCosts(target, prefs = {}, { seed = 0, goal = 'maint', kg = 0, my = {} } = {}) {
+  return Object.fromEntries(Object.keys(BUDGET_PRESETS).map(k => {
+    try { const m = generateMenu(target, presetPrefs(prefs, k), seed, { count: 7, goal, kg }); return [k, menuCost(m, my)]; } catch { return [k, null]; }
+  }));
+}
+
 /* ---------- Estrategia personalizada ---------- */
-export function strategy({ target, prefs = {}, goal = 'maint', trainDays = 3 }) {
+export function strategy({ target, prefs = {}, goal = 'maint', trainDays = 3, kg = 0 }) {
   const out = [], meals = +prefs.meals || 3, perMeal = Math.round(target.p / meals);
-  out.push({ cut: `Definición: déficit moderado (≈20 %) con proteína alta (${target.p} g). Ritmo objetivo: perder ~0.5–0.7 % del peso por semana; si tu peso no se mueve 2 semanas, la auditoría ajusta hasta 250 kcal.`,
-    maint: `Mantenimiento: ${target.kcal} kcal estables; usa el peso semanal solo para detectar derivas.`, bulk: `Volumen limpio (+10 %): sube ~0.25 % del peso por semana; si subes más rápido, es grasa y la auditoría recorta calorías.` }[goal]);
+  out.push({ cut: `Definición: déficit moderado (≈20 %) con proteína alta (${target.p} g). Ritmo objetivo: perder ~0.5–0.7 % del peso por semana (la evidencia en culturismo natural pide 0.5–1 % para no perder músculo); si tu tendencia de peso se estanca 10-14 días, te propongo −100 a −150 kcal (tú lo confirmas). A mitad de la fase te propongo 1 semana de pausa en mantenimiento.`,
+    maint: `Mantenimiento: ${target.kcal} kcal estables; usa el peso semanal solo para detectar derivas.`, bulk: `Volumen limpio (+5-15 % según tu nivel: más el principiante, menos el avanzado): sube ~0.25-0.5 % del peso por semana; si subes más rápido, es grasa y te propongo recortar 100-150 kcal (tú lo confirmas).` }[goal]);
+  // Schoenfeld & Aragon 2018: ≥0.4 g/kg por comida en ≥4 comidas maximiza la síntesis muscular (tope útil ~0.55 g/kg por comida)
+  if (kg > 0) { const pk = perMeal / kg, lo = Math.round(0.4 * kg);
+    out.push(meals < 4 && pk > 0.55 ? `💪 Con ${meals} comidas te tocan ~${perMeal} g de proteína por comida (${pk.toFixed(2)} g/kg). Los estudios muestran que rinde más repartirla en 4+ tomas de ~${lo} g (0.4 g/kg): suma un snack proteico (yogur, huevos duros o batido) cambiando a 4 comidas.`
+      : `💪 Proteína por comida: ~${perMeal} g (${pk.toFixed(2)} g/kg). Está en la zona que más músculo construye (≥0.4 g/kg = ${lo} g en cada una de 4+ comidas).`); }
+  out.push('🥦 Mínimo 5 porciones de fruta y verdura al día (guías alimentarias de Colombia/ICBF): el menú ya trae verdura en almuerzo y cena; suma una fruta entera en el snack. Fibra = saciedad en definición y mejor digestión en volumen.');
+  // v36: logística real del día (lo que más hace fallar una dieta no son los macros, es no tener la comida lista)
+  if (prefs.bfast === 'noche') out.push('🌙 Desayunos la noche anterior: cada noche, 2-3 minutos antes de dormir, deja listo el de mañana (frasco de overnight oats, huevos duros o arepa rellena en tupper). La app te lo recuerda en el check-in nocturno.');
+  if (prefs.bfast === 'frio') out.push('🧊 Desayunos fríos de nevera: prepara 3-4 de una vez (overnight oats, bowls de yogur, huevos duros) y cómelos directo de la nevera, sin cocinar ni calentar.');
+  if (prefs.bfast === 'rapido') out.push('⚡ Desayunos de 2 minutos: yogur griego, batido o huevos duros ya hechos. Ten siempre stock para no saltarte la proteína de la mañana.');
+  if (prefs.lunch === 'tupper') out.push(`🍱 Tupper: cocina la proteína y el carbohidrato en tanda y arma ${prefs.micro === 'no' ? 'comidas que se comen FRÍAS (ensaladas de arroz o papa, sándwich): no tienes microondas' : 'los tuppers para 3 días; el resto, congélalo y pásalo a la nevera la noche anterior'}.`);
+  if (prefs.lunch === 'fuera') out.push('🍽️ Almuerzas fuera: el menú usa un corrientazo ajustado (proteína doble, arroz a la mitad, ensalada). Cuando comas algo distinto, usa «Comí fuera / Salva el día» y la app reajusta tu cena.');
+  if ((prefs.prepday || []).includes('dom') || (prefs.prepday || []).includes('mie')) out.push(`🔪 Cocina en tanda el ${(prefs.prepday || []).filter(d => d === 'dom' || d === 'mie').map(d => (d === 'dom' ? 'domingo' : 'miércoles')).join(' y el ')}: proteína, arroz/papa y verduras cortadas. Con eso tienes la base de 3-4 días.`);
   if (DIET_STYLES[prefs.dietStyle]) out.push(`${DIET_STYLES[prefs.dietStyle].n}: ${DIET_STYLES[prefs.dietStyle].d} Comidas sugeridas: ${DIET_STYLES[prefs.dietStyle].meals}.`);
   const hrs = (TIMES[meals] || TIMES[3]).map(h => { const [a, b] = h.split(':').map(Number); return `${((a + 11) % 12) + 1}:${String(b).padStart(2, '0')} ${a < 12 ? 'a. m.' : 'p. m.'}`; }).join(' · ');
   out.push(`⏰ Horario sugerido (${meals} comidas): ${hrs} → deja 3-5 h entre comidas, con ~${perMeal} g de proteína en cada una; la comida previa al entreno 1.5-3 h antes y una con proteína + carbohidrato dentro de las 2 h después. ${{ cut: 'En definición, lleva algo más de proteína a la cena para controlar el hambre y haz la última comida ≥2 h antes de dormir.', maint: '', bulk: 'En volumen no te saltes comidas; si cuesta llegar a las calorías, suma un batido entre comidas.' }[goal] || ''}`);
@@ -670,6 +814,57 @@ export function foodChoices(prefs = {}) {
     else if (id === 'whey' && !(prefs.supps || []).includes('whey')) why = 'pick';
     return { id, n: f.n, tier: f.tier, why, off: !!why || ex.includes(id) };
   }) }));
+}
+/* ---------- v36: «Comí fuera / Salva el día» ----------
+   day = comidas del día (menú), T = meta {kcal,p,c,f}, eaten = {k, p, f?} de lo que comiste FUERA del plan, at = índice de la comida que
+   reemplazó (las anteriores se dan por comidas tal cual). Recalcula SOLO las comidas que faltan para que el día cierre en la meta:
+   proteína primero, grasa después y el carbohidrato absorbe el resto (mismo ajuste que el menú). Si ya te pasaste, las comidas
+   restantes quedan en proteína + verdura (sin carbohidrato ni grasa añadida) para salvar al menos la proteína. */
+export function rescueDay(day = [], T, eaten = {}, at = 0) {
+  const ms = structuredClone(day), i0 = Math.max(0, Math.min(ms.length, +at || 0)), before = ms.slice(0, i0), rest = ms.slice(i0 + 1);
+  const k = Math.max(0, +eaten.k || 0), p = Math.max(0, +eaten.p || 0), f = eaten.f != null ? Math.max(0, +eaten.f) : Math.max(0, (k - 4 * p) * 0.4 / 9); // fuera de casa ≈ 40 % de la energía restante en grasa
+  const ate = dayTotals(before); ate.k += k; ate.p += p; ate.f += f;
+  const R = { kcal: Math.round(T.kcal - ate.k), p: Math.max(0, Math.round(T.p - ate.p)), f: Math.max(0, Math.round(T.f - ate.f)) };
+  const orig = dayTotals(rest), minK = rest.length * 120; // nunca menos de ~120 kcal por comida (proteína magra + verdura)
+  let mode = 'ok';
+  if (!rest.length) mode = 'none';
+  else if (R.kcal <= minK) { mode = 'over';
+    rest.forEach(m => { m.items = m.items.filter(it => !['carb', 'fat'].includes(FOODS[it.id].kind)); const pi = m.items.find(it => PCAP[FOODS[it.id].kind]); if (pi && R.p > 0) setG(pi, Math.min(PCAP[FOODS[pi.id].kind], (R.p / rest.length) / (FOODS[pi.id].p / 100))); retot(m); m.rescued = 1; });
+  } else { fitDay(rest, { kcal: R.kcal, p: R.p, f: R.f, c: 0 }); rest.forEach(m => { m.rescued = 1; }); }
+  const after = dayTotals(rest), total = { k: Math.round(ate.k + after.k), p: Math.round(ate.p + after.p) };
+  const note = mode === 'none' ? 'Era tu última comida del día: mañana sigues el plan normal. Un día no arruina el progreso; la semana sí.'
+    : mode === 'over' ? `Con lo que comiste ya cubriste las calorías del día. Lo que queda: solo proteína y verdura para completar ~${R.p} g de proteína. Mañana, plan normal (sin compensar de más).`
+      : `Reajusté ${rest.length === 1 ? 'tu última comida' : `tus ${rest.length} comidas restantes`}: ${Math.round(orig.k)} → ${Math.round(after.k)} kcal, con ${Math.round(after.p)} g de proteína. El día cierra en ~${total.k} kcal.`;
+  return { mode, at: i0, eaten: { k: Math.round(k), p: Math.round(p), f: Math.round(f) }, target: R, before: { k: Math.round(orig.k), p: Math.round(orig.p) }, after: { k: Math.round(after.k), p: Math.round(after.p) }, total, meals: rest, note };
+}
+
+/* ---------- v36: cambio de ingrediente en 1 toque ----------
+   Equivalencias exactas por el macro que importa en cada grupo: proteínas y lácteos por PROTEÍNA, carbohidratos por CARBOHIDRATO,
+   grasas por GRASA y verduras por gramos. Devuelve los gramos nuevos y la diferencia de kcal/proteína para decidir con datos. */
+const SWAP_BY = { prot: 'p', dairy: 'p', supp: 'p', carb: 'c', fat: 'f', veg: 'g' };
+// Cambios con sentido culinario: carne ↔ carne/huevo/legumbre, lácteo ↔ lácteo/batido (nadie cambia el yogur del bowl por hígado).
+const SWAP_POOL = { prot: ['prot'], dairy: ['dairy', 'supp'], supp: ['supp', 'dairy'], carb: ['carb'], fat: ['fat'], veg: ['veg'] };
+/** Ids que NO pueden entrar en un cambio: fuera de presupuesto, restricción, proteína no elegida u odiada (lo mismo que «Elige tus alimentos»). */
+export const swapExclude = (prefs = {}) => foodChoices(prefs).flatMap(g => g.items.filter(i => i.off).map(i => i.id));
+export function foodSwaps(item, { exclude = [], n = 4 } = {}) {
+  const F = FOODS[item?.id]; if (!F) return [];
+  const by = SWAP_BY[F.kind], base = m100(F, item.g), ban = new Set([item.id, ...exclude]);
+  const pool = Object.entries(FOODS).filter(([id, f]) => !ban.has(id) && SWAP_POOL[F.kind].includes(f.kind) && (by !== 'p' || f.p >= 8));
+  return pool.map(([id, f]) => {
+    let g = by === 'g' ? item.g : base[by] / ((f[by] || 0.01) / 100);
+    const it = { id, g }; setG(it, Math.min(PCAP[f.kind] || ccap0(id), g)); const x = m100(f, it.g);
+    return { id, n: f.n, g: it.g, text: it.text, k: Math.round(x.k), p: Math.round(x.p), c: Math.round(x.c), f: Math.round(x.f), dk: Math.round(x.k - base.k), dp: Math.round(x.p - base.p), same: f.kind === F.kind,
+      off: by === 'g' ? 0 : Math.abs(x[by] - base[by]) };
+  }).filter(o => o.g >= 5 && o.off <= Math.max(3, 0.1 * (by === 'g' ? 0 : base[by]))) // fuera las que no llegan a igualar el macro (porción en su tope)
+    .sort((a, b) => (b.same - a.same) || Math.abs(a.dk) - Math.abs(b.dk)).slice(0, n);
+}
+const ccap0 = id => (FOODS[id].kind === 'carb' ? ccap(id) : FOODS[id].cap || 600);
+/** Aplica el cambio a una comida (copia): cambia el ingrediente, recalcula sus totales y el nombre si lo mencionaba. */
+export function swapInMeal(meal, idx, to) {
+  const m = structuredClone(meal), it = m.items[idx]; if (!it || !FOODS[to?.id]) return m;
+  const from = FOODS[it.id]; it.id = to.id; setG(it, to.g); retot(m);
+  if (from.s && m.name.toLowerCase().includes(from.s.toLowerCase())) m.name = m.name.replace(new RegExp(from.s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), FOODS[to.id].s);
+  m.swapped = 1; return m;
 }
 /** Comidas del día que NO se pudieron armar con las exclusiones actuales (lista vacía = todo bien). */
 export function checkMenu(target, prefs = {}) {

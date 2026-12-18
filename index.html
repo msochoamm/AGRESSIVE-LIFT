@@ -43,16 +43,20 @@ addEventListener('unhandledrejection',function(e){fail(e.reason)});
 setTimeout(function(){fail('Tiempo agotado. Revisa que estén las carpetas js/, css/ y assets/ junto a index.html (js/app.js, js/store.js, js/engine.js, js/nutrition.js, js/supabase.js, js/session.js, js/pdf.js, js/exdb.js).')},7000);
 </script>
 <script>
-/* ¿Quién entrena? Se pregunta antes de abrir la app; "Cambiar usuario" vuelve aquí. */
+/* ¿Quién entrena? Se pregunta solo la primera vez: v36 guarda el perfil en localStorage y la app abre directo en el último usuario.
+   "Cambiar usuario" (dentro de la app) borra la elección y vuelve aquí. */
 (function(){
-  var USERS=[['juani','JUANI'],['sebastian','SEBASTIAN']], P=sessionStorage.getItem('al:profile');
+  function getP(){try{return localStorage.getItem('al:profile')||sessionStorage.getItem('al:profile')}catch(e){return null}}
+  function setP(v){try{localStorage.setItem('al:profile',v)}catch(e){}try{sessionStorage.setItem('al:profile',v)}catch(e){}}
+  var USERS=[['juani','JUANI'],['sebastian','SEBASTIAN']], P=getP();
+  if(P)setP(P); // migra la elección de la sesión actual (versiones ≤ v35) a localStorage
   function start(){import('./js/app.js').catch(function(e){fail(e.message||e)})}
   if(USERS.some(function(u){return u[0]===P}))return start();
   window.__ok=1;
   var h='<div class="who"><img src="assets/logo.png" width="180" height="180" alt="AGRESSIVE LIFT"><p>¿Quién va a entrenar?</p>';
   USERS.forEach(function(u){h+='<button class="boot-btn" data-u="'+u[0]+'">'+u[1]+'</button>'});
   APP.innerHTML=h+'</div>';
-  APP.onclick=function(e){var b=e.target.closest('button[data-u]');if(!b)return;APP.onclick=null;sessionStorage.setItem('al:profile',b.dataset.u);window.__ok=0;APP.innerHTML='<div class="boot">Cargando…</div>';start();};
+  APP.onclick=function(e){var b=e.target.closest('button[data-u]');if(!b)return;APP.onclick=null;setP(b.dataset.u);window.__ok=0;APP.innerHTML='<div class="boot">Cargando…</div>';start();};
 })();
 </script>
 </body>

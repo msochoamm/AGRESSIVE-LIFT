@@ -1,6 +1,6 @@
 // Capa de datos. AUTH_ENABLED=false → MODO LOCAL: sin login, sin licencia, sin Supabase (todo en el dispositivo).
 // Para reactivar login + licencia: AUTH_ENABLED=true y rellenar URL/anon key. Si se activa SIN configurar, la app BLOQUEA (fail-closed).
-import { store } from './store.js';
+import { store, profile } from './store.js';
 
 export const AUTH_ENABLED = false;                       // <-- true para volver a exigir login + licencia
 const SUPABASE_URL = 'https://TU-PROYECTO.supabase.co';  // <-- reemplazar
@@ -231,7 +231,7 @@ function buildRequest(task, payload) {
   const deep = !isMeal && pickMode(task, payload, cur) === 'deep';
   const system = isMeal
     ? `${BASE}\nTarea: estima los macros de la comida descrita. Responde SOLO JSON: {"items":[{"name":str,"k":int,"p":int,"c":int,"f":int}],"confidence":0-1,"note":str}. Si faltan cantidades asume porciones típicas y baja la confianza.`
-    : `${BASE}\n${systemPrompt}\n${schemaFor(String(payload.task ?? task))}\nContexto (JSON) de ${sessionStorage.getItem('al:profile') || 'juani'}: ${compactCtx(ctx, deep ? 14000 : 6500)}`;
+    : `${BASE}\n${systemPrompt}\n${schemaFor(String(payload.task ?? task))}\nContexto (JSON) de ${profile}: ${compactCtx(ctx, deep ? 14000 : 6500)}`;
   let hist = isMeal ? [] : recentMessages.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: String(m.text ?? '') }));
   while (hist.length && hist[hist.length - 1].role === 'assistant') hist.pop();               // respuesta local provisional
   if (hist.length && hist[hist.length - 1].content === cur) hist.pop();                       // el mensaje actual se agrega aparte
@@ -251,7 +251,7 @@ async function proxy(messages, opts, ms = 60000) {
   for (let i = 0; i < 2; i++) {
     try {
       const { res, j } = await http(SUPABASE_URL + '/functions/v1/ai', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + SUPABASE_ANON_KEY, apikey: SUPABASE_ANON_KEY },
-        body: JSON.stringify({ messages, opts, profile: sessionStorage.getItem('al:profile') || 'juani' }) }, ms);
+        body: JSON.stringify({ messages, opts, profile }) }, ms);
       if (!res.ok || !j || j.error) throw new AIError(res.status === 429 ? 'quota' : res.status >= 500 ? 'server' : 'other', j?.error || `IA no disponible (${res.status})`);
       const text = String(j.text ?? j.note ?? '').trim(); if (!text) throw new AIError('empty', 'La IA no devolvió texto. Reintenta.');
       if (conn.state !== 'ok') setConn({ state: 'ok', kind: '', msg: '', model: j.model || '', provider: j.provider || 'IA' });

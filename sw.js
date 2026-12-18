@@ -1,6 +1,7 @@
-// SW v34: la app se pide SIEMPRE a la red primero (así ves las actualizaciones al instante) y usa la caché solo sin conexión.
+// SW v36: la app se pide SIEMPRE a la red primero (así ves las actualizaciones al instante) y usa la caché sin conexión
+// o cuando la red tarda más de 3 s (mala señal en el gimnasio): así nunca salta la pantalla de error de 7 s de index.html.
 // Este archivo debe quedarse en la raíz (junto a index.html): su carpeta define el alcance del service worker.
-const C = 'al-v35', ICON = 'assets/icon-192.png';
+const C = 'al-v36', ICON = 'assets/icon-192.png', NET_MS = 3000;
 const SHELL = ['./', 'index.html', 'manifest.json', 'css/styles.css',
   'js/app.js', 'js/engine.js', 'js/store.js', 'js/supabase.js', 'js/nutrition.js', 'js/pdf.js', 'js/exdb.js', 'js/session.js',
   'assets/icon-180.png', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/icon-maskable.png', 'assets/logo.png'];
@@ -12,8 +13,17 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), same = u.origin === location.origin;
   if (e.request.method !== 'GET' || (!same && !EXT.includes(u.hostname))) return;
   e.respondWith(caches.open(C).then(async c => {
-    if (same) return fetch(e.request, { cache: 'no-cache' }).then(async r => { if (r.ok) { c.put(e.request, r.clone()); return r; } return (r.status === 404 || r.status >= 500) && await c.match(e.request) || r; })
-      .catch(async () => (await c.match(e.request)) || (e.request.mode === 'navigate' ? await c.match('index.html') : null) || Response.error());
+    if (same) {
+      // Copia de respaldo: el mismo archivo o, si es una navegación, index.html. Sin copia (primera instalación) se espera a la red sin límite.
+      const backup = (await c.match(e.request)) || (e.request.mode === 'navigate' ? await c.match('index.html') : null);
+      const ctl = new AbortController(), timer = backup ? setTimeout(() => ctl.abort(), NET_MS) : 0;
+      try {
+        const r = await fetch(e.request, { cache: 'no-cache', signal: ctl.signal });
+        if (r.ok) { c.put(e.request, r.clone()); return r; }
+        return ((r.status === 404 || r.status >= 500) && backup) || r;
+      } catch { return backup || Response.error(); } // sin red o > 3 s: versión en caché al instante
+      finally { clearTimeout(timer); }
+    }
     const hit = await c.match(e.request); if (hit) return hit;
     const r = await fetch(e.request); if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r;
   }));

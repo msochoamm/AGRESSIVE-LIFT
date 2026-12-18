@@ -439,3 +439,96 @@ img,svg,video{max-width:100%}
 .wz-bar{height:6px;border-radius:6px}.wz-bar i{background:linear-gradient(90deg,#ff2b57,#ff8aa1);box-shadow:0 0 12px rgba(255,43,87,.6)}
 .toast{border-radius:14px;box-shadow:0 14px 30px -10px rgba(0,0,0,.8)}
 :focus-visible{outline:2px solid #ff5c7c;outline-offset:2px}
+
+/* ================= v36 ================= */
+/* Anillos (nivel de Control y cumplimiento) */
+.hero-row{display:flex;align-items:center;gap:14px}.hero-info{flex:1;min-width:0}
+.ring{--p:0;--c:var(--red);flex:none;width:86px;height:86px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#1c1c21 0);box-shadow:0 0 22px -6px var(--c)}
+.ring>div{width:70px;height:70px;border-radius:50%;background:#0b0b0e;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.ring b{font-size:24px;font-weight:900}.ring small{font-size:9px;letter-spacing:.14em;color:var(--muted);margin-top:3px}
+.rank-name{font-size:22px;font-weight:900;letter-spacing:.02em}
+.stat3{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.stat3>div{display:flex;flex-direction:column;align-items:center;padding:8px 2px;border-radius:10px;background:#0c0d10;border:1px solid var(--hair)}.stat3 b{font-size:17px}.stat3 span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.cmp-ring{width:78px;height:78px}.cmp-ring>div{width:62px;height:62px}.cmp-ring b{font-size:19px}
+.cmp-row{display:grid;grid-template-columns:92px 1fr 44px;align-items:center;gap:8px;margin-top:8px;font-size:13px}.cmp-row b{text-align:right;font-size:12.5px;color:#d4d4d8}.cmp-row .mrv{height:8px;border-radius:4px}.cmp-row .mrv i{border-radius:4px;background:linear-gradient(90deg,#ff2b57,#ff8aa0)}
+
+/* Temporizador: tiempo de más + destello a pantalla completa (iPhone no vibra desde la web) */
+.rest.over{border-color:#f59e0b;background:linear-gradient(180deg,#2a1a05,#0b0b0e);box-shadow:0 0 0 1px rgba(245,158,11,.4),0 14px 34px -10px rgba(245,158,11,.5);animation:overPulse 1.6s ease-in-out infinite}
+.rest.over b#ro{font-size:34px;color:#fbbf24;text-shadow:0 0 14px rgba(251,191,36,.5)}
+.rest.over.change{border-color:var(--red);background:linear-gradient(180deg,#3a0716,#0b0b0e)}.rest.over.change b#ro{color:#ff8aa0}
+@keyframes overPulse{50%{box-shadow:0 0 0 3px rgba(245,158,11,.25),0 14px 34px -10px rgba(245,158,11,.7)}}
+.screen-flash{position:fixed;inset:0;z-index:70;pointer-events:none;animation:flash 1.2s ease-out forwards;background:radial-gradient(circle at 50% 30%,rgba(255,43,87,.55),rgba(255,43,87,0) 70%)}
+.screen-flash.set{background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.4),rgba(255,43,87,0) 70%)}
+.screen-flash.done,.screen-flash.start{background:radial-gradient(circle at 50% 30%,rgba(34,197,94,.45),rgba(34,197,94,0) 70%)}
+.screen-flash.warm{animation-duration:.6s;opacity:.6}
+@keyframes flash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+.snd-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}.snd-bar .chip{min-height:36px;padding:6px 12px;font-size:13px}.snd-bar .text-xs{flex-basis:100%}
+
+/* Check de recuperación y Expreso */
+.ready-card .chips{margin-top:6px}.ready-card .chip{min-height:38px;padding:6px 12px;font-size:13.5px}
+.ready-prev{margin-top:10px;padding:10px 12px;border-radius:var(--r-md);border:1px solid var(--hair);background:#0c0d10}
+.ready-prev.bajo{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.06)}.ready-prev.malo{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.07)}.ready-prev.ok{border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.06)}
+.ready-card.bajo{border-color:rgba(245,158,11,.45)}.ready-card.malo{border-color:rgba(239,68,68,.5)}
+.express-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}.express-row .btn{flex:none;min-height:44px;border-color:rgba(255,43,87,.45);color:#ff8aa0}.express-row span{flex:1;min-width:0}
+.elastic-card{margin-top:10px}
+
+/* Miniaturas: pictograma oscuro siempre visible; la foto (fondo blanco) encima cuando carga */
+.exthumb,.exbtn{position:relative;background:radial-gradient(circle at 50% 35%,#1d1f25,#0b0b0e);border-color:rgba(255,255,255,.1)}
+.exthumb img,.exbtn img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;background:#fff}
+.picto{width:62%;height:62%;fill:none;stroke:#ff5c7c;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(255,43,87,.5))}
+
+/* Mapa muscular v36 */
+.map-modes{margin:4px 0 8px}
+.muscle-region{transition:fill .25s ease,filter .2s ease,stroke .2s ease}
+.muscle-region.sel{stroke:#fff;stroke-width:2.4;filter:drop-shadow(0 0 6px rgba(255,255,255,.45))}
+.map-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:8px;font-size:12px;color:#c4c4cc}.map-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid rgba(255,255,255,.15)}
+.mlist{display:grid;grid-template-columns:104px 1fr 52px;align-items:center;gap:8px;width:100%;padding:9px 4px;border-top:1px solid #1a1a1d;font-size:14px;text-align:left;color:var(--text)}
+.mlist.sel{background:rgba(255,43,87,.07);border-radius:8px}.mlist .mval{text-align:right;font-size:12.5px;color:#d4d4d8}
+.mbar{height:8px;border-radius:4px;background:#1a1a1d;overflow:hidden}.mbar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#ff2b57,#ff8aa0)}
+.mdetail .mrow{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px}.mdetail .mrow span{color:#c4c4cc}
+.mini-map{display:flex;align-items:center;gap:8px;padding:8px;border-radius:var(--r-md);background:#0c0d10;border:1px solid var(--hair)}
+.mini-body{width:64px;height:auto;flex:none}.mini-body .body-silhouette{stroke-width:2}
+.mb-r{fill:#262c33;stroke:#59616c;stroke-width:1.2}.mb-r.p{fill:#ff2b57;stroke:#ffd7df;filter:drop-shadow(0 0 4px rgba(255,43,87,.7))}.mb-r.s{fill:#b45309;stroke:#fcd34d}
+.mini-leg{display:flex;flex-direction:column;gap:5px;font-size:13px;margin-left:6px}.mini-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}.mini-leg i.p{background:#ff2b57}.mini-leg i.s{background:#b45309}
+
+/* Nutrición: ingredientes que se cambian con un toque, rescate del día y preguntas de organización */
+.ing-row{display:flex;flex-wrap:wrap;gap:6px}
+.ing{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;min-height:32px;border-radius:999px;border:1px solid var(--hair);background:rgba(255,255,255,.03);font-size:12.5px;color:#d4d4d8;text-align:left}
+button.ing i{font-style:normal;color:var(--red);font-size:12px}button.ing:active{transform:scale(.97)}
+.ing.sw{border-color:rgba(255,43,87,.55);color:#fff;background:rgba(255,43,87,.08)}
+.meal.out{opacity:.75;border-style:dashed}.meal.rescued{border-color:rgba(56,189,248,.45)}
+.rescue-btn{border-color:rgba(56,189,248,.45)!important;color:#7dd3fc!important;min-height:46px}
+.rescue-on{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px;margin-bottom:8px;border-radius:var(--r-md);border:1px solid rgba(56,189,248,.45);background:rgba(56,189,248,.06)}.rescue-on b{color:#7dd3fc}
+.swap-opt em{font-style:normal;font-weight:800;margin-left:4px;color:#d4d4d8}.swap-opt em.up{color:#fbbf24}.swap-opt em.down{color:#4ade80}
+.prep-qs{margin-top:6px;padding-top:4px;border-top:1px solid var(--hair)}
+.checkin-banner{border-color:rgba(129,140,248,.5)!important;background:linear-gradient(180deg,#0f1022,#0b0b0e)!important}
+.backup-banner{border-color:rgba(255,255,255,.12)}
+.pp-tip{margin-top:8px}
+
+/* iPhone: zonas seguras (Dynamic Island / barra de inicio), sin zoom al tocar campos y sin rebote raro */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
+input,select,textarea{font-size:16px}
+.btn,.chip,.ing,button{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.sheet>div{max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+@media (display-mode:standalone){#app{padding-top:calc(env(safe-area-inset-top) + 4px)}}
+@media (min-width:430px){#app{max-width:520px}}
+@media (prefers-reduced-motion:reduce){.rest.over,.screen-flash{animation:none}.screen-flash{display:none}}
+/* v36 · gasto en comida, dietas por presupuesto y pausa de dieta */
+.cost-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 6px}
+.cost-grid div{display:flex;flex-direction:column;align-items:center;padding:10px 4px;border-radius:10px;background:#0c0d10;border:1px solid var(--hair)}
+.cost-grid b{font-size:18px;font-weight:900;color:#fff;line-height:1.15}.cost-grid div:first-child b{color:var(--red)}
+.cost-grid span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.xpbar.bad i{background:linear-gradient(90deg,#f59e0b,#fbbf24);box-shadow:0 0 8px rgba(245,158,11,.6)}
+.preset{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;padding:10px 12px;border-radius:12px;background:#0c0d10;border:1px solid var(--hair)}
+.preset.on{border-color:rgba(255,43,87,.55);background:rgba(255,43,87,.06)}
+.preset-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none;text-align:right}.preset-r b{font-size:16px;color:#fff}.preset-r span{font-size:11px;color:var(--muted);margin-top:-4px}
+.break-card .btn{min-height:44px}
+.ok-t{color:#4ade80}
+.spend-hist{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;align-items:end}
+.spend-hist>div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.spend-hist em{display:flex;align-items:flex-end;width:100%;height:70px;border-radius:8px;background:#0c0d10;border:1px solid var(--hair);overflow:hidden}
+.spend-hist em i{display:block;width:100%;background:linear-gradient(0deg,#ff2b57,#ff8aa0);border-radius:6px 6px 0 0;min-height:2px}
+.spend-hist .over em i{background:linear-gradient(0deg,#f59e0b,#fbbf24)}
+.spend-hist b{font-size:12px;color:#fff}.spend-hist span{font-size:11px;color:var(--muted)}

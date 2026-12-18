@@ -38,4 +38,16 @@ for (const a of X.EXDB) for (const b of X.EXDB) { const s = S.changeRest(a, b).s
 assert.equal(new Set(X.EXDB.map(e => e.id)).size, X.EXDB.length, 'ids duplicados en el catálogo');
 for (const k of Object.keys(X.DEFAULT_PICKS)) assert.ok(X.EXDB.filter(e => e.k === k).length >= 4, 'pocos ejercicios para ' + k);
 
-console.log(`OK · ${X.EXDB.length} ejercicios · sesión guiada verificada`);
+// 5) v36 · temporizador indestructible: la hora de fin guardada resuelve si sigue corriendo, cuánto te pasaste o si ya caducó.
+{
+  const now = 1_000_000_000;
+  const run = S.restState({ at: now + 45e3 }, now);
+  assert.equal(run.status, 'running'); assert.equal(Math.round(run.left / 1000), 45);
+  const over = S.restState({ at: now - 70e3 }, now);
+  assert.equal(over.status, 'over'); assert.equal(Math.round(over.over / 1000), 70, 'volviste 70 s tarde: te avisa cuánto te pasaste');
+  assert.equal(S.restState({ at: now - 11 * 60e3 }, now).status, 'none', 'más de 10 min: se olvida');
+  assert.equal(S.restState(null, now).status, 'none'); assert.equal(S.restState({ at: 'x' }, now).status, 'none', 'dato corrupto: no rompe');
+  assert.equal(S.fmtClock(75e3), '1:15'); assert.equal(S.fmtClock(-5), '0:00');
+}
+
+console.log(`OK · ${X.EXDB.length} ejercicios · sesión guiada · temporizador v36 verificados`);

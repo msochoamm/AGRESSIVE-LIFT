@@ -201,12 +201,13 @@ export function swapOptions(ex, { exclude = [], equip = [], place = 'gimnasio', 
 const BASE = { H: 150, M: 105, L: 80, S: 55 };
 /* v35: descanso base entre series POR OBJETIVO [compuesto pesado H, compuesto M, aislamiento grande L, aislamiento pequeño S], en segundos.
  * Hipertrofia: ≥2 min en compuestos y 60-90 s en aislamientos (Schoenfeld 2016: 3 min > 1 min; meta-análisis Singer 2024: descansar >60 s rinde algo más).
- * Fuerza: 3-5 min en básicos pesados para repetir la carga (guía NSCA). Definición: misma carga, algo más denso (el déficit no se compensa
- * acortando descansos: perderías reps). Mantenimiento/consolidación/dieta inversa: intermedio. */
+ * Fuerza: 3-5 min en básicos pesados para repetir la carga (guía NSCA). Definición: v36 casi igual que hipertrofia en los compuestos
+ * (en déficit lo que conserva el músculo es mantener cargas y reps; acortar el descanso de un básico te roba reps) y algo más denso
+ * solo en aislamientos. Mantenimiento/consolidación/dieta inversa: intermedio. */
 export const REST_G = {
   hipertrofia: { H: 165, M: 120, L: 90, S: 65 },
   fuerza: { H: 210, M: 150, L: 100, S: 75 },
-  'definición': { H: 150, M: 110, L: 80, S: 60 },
+  'definición': { H: 160, M: 115, L: 80, S: 60 },
   mantenimiento: { H: 140, M: 105, L: 75, S: 60 },
 };
 export const restGoal = (g = '') => (/fuerza/.test(g) ? 'fuerza' : /defin/.test(g) ? 'definición' : /manten|consolid|inversa/.test(g) ? 'mantenimiento' : 'hipertrofia');
@@ -262,6 +263,17 @@ export function fitSession(exs, budget, opts = {}) {
     const [d] = list.splice(i, 1), keep = list.find(x => x.k === d.k), add = Math.max(0, Math.min(d.sets, 4 - keep.sets)); keep.sets += add; cut += d.sets - add; dropped.push(d.n); return true; };
   for (let g = 0; g < 120 && over(); g++) if (!trim(3) && !merge() && !trim(2)) break;
   return { exs: list, min: sessionMinutes(list, opts), cut, dropped };
+}
+/** v36: modo «Expreso 25 min». Comprime lo que queda de la sesión: un compuesto por músculo (en el orden del plan: los priorizados
+ *  y grandes van primero), 2-3 series EFECTIVAS (RIR 0-1, sin relleno) y fuera los aislamientos. Si aún no cabe, baja a 2 series y
+ *  quita compuestos del final. Si el día no tiene compuestos (brazos, core…), conserva el primer ejercicio de cada músculo. */
+export function expressSession(exs, budget = 25, opts = {}) {
+  const seen = new Set(), keep = [], dropped = [];
+  const comp = exs.filter(e => e.role === 'c'), pool = comp.length ? comp : exs;
+  for (const e of exs) { if (pool.includes(e) && !seen.has(e.k)) { seen.add(e.k); keep.push({ ...e, sets: Math.max(2, Math.min(e.sets || 3, 3)) }); } else dropped.push(e.n); }
+  const over = () => sessionMinutes(keep, opts) > budget;
+  for (let g = 0; g < 40 && over(); g++) { const e = [...keep].reverse().find(x => x.sets > 2); if (e) e.sets--; else if (keep.length > 1) dropped.push(keep.pop().n); else break; }
+  return { exs: keep, min: sessionMinutes(keep, opts), dropped };
 }
 
 /* ---------- Recuperación entre sesiones ---------- */

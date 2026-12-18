@@ -2,7 +2,11 @@
 let db; const mem = {};
 // Perfiles de prueba: cada usuario guarda sus datos con su propio prefijo (juani::..., sebastian::...).
 export const PROFILES = { juani: 'Juani', sebastian: 'Sebastian' };
-export const profile = (() => { try { const p = sessionStorage.getItem('al:profile'); return p in PROFILES ? p : 'juani'; } catch { return 'juani'; } })();
+/** v36: el perfil elegido se guarda en localStorage (la app abre directo en el último usuario); sessionStorage queda de respaldo. */
+const readProfile = () => { for (const s of ['localStorage', 'sessionStorage']) { try { const p = globalThis[s]?.getItem('al:profile'); if (p in PROFILES) return p; } catch {} } return 'juani'; };
+export const profile = readProfile();
+/** «Cambiar usuario»: olvida la elección para que index.html vuelva a preguntar. */
+export const forgetProfile = () => { for (const s of ['localStorage', 'sessionStorage']) try { globalThis[s]?.removeItem('al:profile'); } catch {} };
 const PFX = profile + '::';
 const open = () => new Promise((ok, no) => { const r = indexedDB.open('al', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const put = (k, v) => { mem[k] = v; try { db?.transaction('kv', 'readwrite').objectStore('kv').put(v, PFX + k); } catch {} };

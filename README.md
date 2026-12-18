@@ -68,12 +68,74 @@ Ninguna rutina ni dieta se aplica sin confirmación. Cada generación (asistente
 
 Las propuestas sin decidir quedan en un aviso; las de días anteriores caducan (excepto la del asistente).
 
+## Novedades v36
+
+Todo lo que cambia la rutina o la dieta pasa por una propuesta con vista previa; los números los calcula el motor (`js/engine.js`, `js/nutrition.js`) y tienen prueba en `tests/`.
+
+**Entrenamiento**
+- **Check de recuperación** (sueño y agujetas): si es malo, propone solo por hoy −1 serie en accesorios y +1 RIR.
+- **Expreso 25 min**: comprime la sesión a los compuestos con series efectivas.
+- **Doble progresión y estancamiento**: microcarga, cambio de rango, descarga o variante.
+- **Músculos prioritarios** (máx. 2): +20 % de series y van primero.
+- **Calendario elástico**: si faltas, la sesión te espera.
+- **Temporizador indestructible**: sobrevive al cierre de la app y avisa del tiempo de más.
+- **Sonido, voz y destello** en cada serie, cambio de ejercicio, calentamiento y fin de sesión.
+- **Mapa muscular** con modos de recuperación, volumen y prioridad, más el mini mapa en «Cómo se hace».
+
+**Nutrición**
+- **TDEE adaptativo**: tendencia de peso + puerta de adherencia y propuesta de ±100-150 kcal.
+- **Pausa de dieta**: 1 semana en mantenimiento a mitad de la definición (estudio MATADOR). Es opcional desde la semana 4 y recomendada desde la 6. La fase se alarga una semana.
+- **Proteína por comida**: ≥0,4 g/kg en 4 o más comidas (Schoenfeld y Aragon, 2018).
+- **Fruta y verdura**: 5 porciones al día (ICBF).
+- **Superávit de volumen por nivel**: +15/10/5 % (Iraki et al., 2019).
+- **Preguntas prácticas**:
+  - desayuno preparado la noche anterior, frío de nevera, caliente o rápido;
+  - almuerzo en tupper, en casa o fuera;
+  - si hay microondas;
+  - qué días cocinas.
+- **Más de 20 recetas de «prepara, guarda en la nevera, saca y come»** para desayunos, almuerzos, snacks y cenas: overnight oats, parfait, muffins de huevo, ensaladas de pasta, arroz o lentejas, burrito bowl, batidos en botella, arepas congelables, chili en tanda y changua.
+- **Cambio de ingrediente** de 1 toque con el mismo macro. Respeta tus proteínas, tu presupuesto y el tipo de comida.
+- **«Comí fuera / Salva el día»**: reajusta las comidas que quedan.
+- **Cumplimiento semanal, check-in nocturno y recordatorio de respaldo.**
+- **Precios y presupuesto**:
+  - precios de referencia en Colombia (COP, dic-2026) para cada producto de la lista;
+  - la app aprende tus precios al anotar peso y precio pagado;
+  - costo estimado por semana, día y mes;
+  - tope semanal de mercado;
+  - 3 dietas predeterminadas (económica, media y alta), con las mismas calorías y proteína y su costo semanal.
+- **Compras de la semana**:
+  - por cada producto anotas el peso comprado y el valor total en COP;
+  - la app calcula el precio por kg (o por huevo), cuánto falta comprar y la diferencia frente a la referencia;
+  - muestra estimado, pagado y lo que falta, más el historial de gasto de las últimas 4 semanas;
+  - la lista se puede compartir a Notas o WhatsApp desde la hoja de iOS.
+
+**Referencias**
+- ISSN (2017 y 2026): proteína de 1,6 a 2,2 g/kg.
+- Helms et al. (2014): definición al 0,5-1 % del peso por semana y grasa del 15-30 %.
+- Iraki et al. (2019): volumen +10-20 % y +0,25-0,5 %/semana.
+- Schoenfeld y Aragon (2018).
+- Byrne et al. (2018, MATADOR).
+- Guías alimentarias de Colombia (ICBF).
+- SIPSA-DANE y supermercados para los precios.
+
+## iPhone (PWA en la pantalla de inicio)
+
+- **Instalar**: Safari → Compartir → «Agregar a inicio».
+  - Tras subir una versión nueva, abre la app con internet una vez para que el service worker se actualice.
+  - Si se queda en la versión vieja, bórrala de inicio y agrégala de nuevo. Tus datos están en el perfil y se conservan, pero haz un respaldo antes.
+- **Sonido**:
+  - el primer toque en la app desbloquea el audio (es una regla de iOS);
+  - con el interruptor de silencio activado no suena;
+  - el iPhone no vibra desde la web, así que la app destella la pantalla.
+- **Pantalla**: la app pide mantener la pantalla encendida durante el entrenamiento.
+- **Diseño**: respeta el notch y la barra inferior, y los campos usan 16 px para que iOS no haga zoom.
+
 ## Generación de rutinas y dietas
 
 - **Volumen semanal por músculo** (`E.volumeAim`): base por nivel (9/13/16 series) ajustada por músculo y objetivo; se reparte entre las sesiones de la semana (`E.splitSets`).
 - **Tiempo**: cada sesión se recorta a la duración elegida (`X.fitSession`) quitando primero series de aislamiento, nunca por debajo de 2.
 - **Fuerza**: el primer compuesto de cada músculo va a 3-6 o 5-8 reps; la autorregulación usa el rango de reps de cada ejercicio.
-- **Calorías**: Mifflin-St Jeor × actividad real; en definición nunca por debajo del basal; superávit de volumen según nivel. Proteína por objetivo (2,2 g/kg en definición, 1,8 en el resto) sobre peso de referencia si el IMC > 27.
+- **Calorías**: Mifflin-St Jeor × actividad real; en definición nunca por debajo del basal; superávit de volumen según nivel (+15/10/5 %). Proteína por objetivo (2,2 g/kg en definición, 1,8 en el resto) sobre peso de referencia si el IMC > 27.
 - **Menús**: cada día se ajusta en tres pasos (proteína ±5 %, grasa ±10 %, kcal ±3 %) con topes por plato; si un perfil no puede llegar a la proteína o a las kcal, el menú lo avisa con una sugerencia.
 
 ## Sesión de entrenamiento
